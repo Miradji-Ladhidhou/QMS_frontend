@@ -53,7 +53,7 @@
   }
 
   .bg-slate-50 {
-    background-color: #e2e8f0;
+    background-color: #ffffff;
   }
 
   .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
@@ -65,7 +65,7 @@
   .rounded-xl.border.bg-white,
   .rounded-lg.border.bg-white {
     background-color: #ffffff;
-    border-color: #94a3b8;
+    border-color: #000000;
   }
 
   input::placeholder,
