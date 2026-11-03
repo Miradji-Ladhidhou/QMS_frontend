@@ -484,7 +484,7 @@ export default function AuditDetail() {
               La norme (ISO 9001 §9.2) demande des auditeurs compétents. Vous pouvez tout de même planifier cet audit ; la qualification est un
               repère, pas un blocage.{' '}
               <Link
-                to={`/trainings?training=${qualificationOf(qualifications.byUser, audit.lead_auditor).training_id || qualifications.trainings[0].id}`}
+                to={`/trainings/${qualificationOf(qualifications.byUser, audit.lead_auditor).training_id || qualifications.trainings[0].id}`}
                 className="font-medium underline"
               >
                 Voir la formation

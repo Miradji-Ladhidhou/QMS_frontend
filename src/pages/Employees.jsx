@@ -13,9 +13,11 @@ import {
   Pencil,
   Plus,
   Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { ROLE_LABELS, ASSIGNABLE_ROLES } from '../lib/roles.js';
 import { useCurrentUser } from '../lib/useCurrentUser.js';
 import { useTenant } from '../lib/useTenant.js';
 import { useSort } from '../lib/useSort.js';
@@ -176,7 +178,92 @@ function EmployeeModal({ employee, onClose, onSaved }) {
   );
 }
 
-function EmployeeCard({ employee, canShare, togglingId, deletingId, onToggleActive, onEdit, onDelete, onMove }) {
+// Conversion "personnel sans compte" → compte utilisateur invité par email. Le backend
+// re-rattache toutes les données (formations, accidents, tâches) au nouveau compte avant de
+// supprimer l'entrée personnel : l'historique est intégralement conservé.
+function ConvertEmployeeModal({ employee, onClose, onConverted }) {
+  const [email, setEmail] = useState(employee.email || '');
+  const [role, setRole] = useState('member');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setSaving(true);
+
+    let response;
+    try {
+      response = await api.post(`/employees/${employee.id}/convert`, { email, role });
+    } catch (err) {
+      setError(err.response?.data?.error || 'Impossible de convertir cette personne en compte utilisateur.');
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
+    onConverted(employee, response.data);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center">
+      <div className="w-full rounded-t-xl bg-white p-5 sm:max-w-md sm:rounded-xl sm:p-6">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-slate-900">Créer un compte</h2>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="p-1 text-slate-500 hover:text-slate-700">
+            <X size={20} />
+          </button>
+        </div>
+
+        <p className="mb-4 text-sm text-slate-600">
+          <strong>{employee.full_name}</strong> recevra une invitation par email pour activer son compte.
+          Ses formations, accidents et tâches déjà enregistrés seront automatiquement transférés — rien n'est perdu.
+        </p>
+
+        {error && (
+          <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">Email d'invitation</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">Rôle du compte</label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+            >
+              {ASSIGNABLE_ROLES.map((value) => (
+                <option key={value} value={value}>
+                  {ROLE_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-md bg-primary py-3 font-medium text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
+          >
+            {saving ? 'Conversion...' : "Envoyer l'invitation et transférer les données"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function EmployeeCard({ employee, canShare, togglingId, deletingId, onToggleActive, onEdit, onDelete, onMove, onConvert }) {
   return (
     <div
       className={`flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm ${
@@ -262,6 +349,14 @@ function EmployeeCard({ employee, canShare, togglingId, deletingId, onToggleActi
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
+          onClick={() => onConvert(employee)}
+          className="flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+        >
+          <UserPlus size={12} />
+          Créer un compte
+        </button>
+        <button
+          type="button"
           onClick={() => onMove(employee)}
           className="flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
         >
@@ -292,6 +387,8 @@ export default function Employees() {
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [movingEmployee, setMovingEmployee] = useState(null);
+  const [convertingEmployee, setConvertingEmployee] = useState(null);
+  const [convertSuccess, setConvertSuccess] = useState('');
   const {
     currentFolderId,
     navigateToFolder,
@@ -349,6 +446,14 @@ export default function Employees() {
   function handleUpdated(updated) {
     setEmployees((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
     setEditing(null);
+  }
+
+  function handleConverted(employee, result) {
+    setConvertingEmployee(null);
+    setEmployees((prev) => prev.filter((e) => e.id !== employee.id));
+    setConvertSuccess(
+      `${employee.full_name} a maintenant un compte : invitation envoyée à ${result.email}. Formations et données transférées.`
+    );
   }
 
   async function handleToggleActive(employee) {
@@ -517,6 +622,9 @@ export default function Employees() {
       {driveSuccess && (
         <p className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{driveSuccess}</p>
       )}
+      {convertSuccess && (
+        <p className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{convertSuccess}</p>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <FolderBreadcrumb breadcrumb={breadcrumb} onNavigate={navigateToFolder} rootLabel="Tout le personnel" />
@@ -584,6 +692,7 @@ export default function Employees() {
                   onEdit={setEditing}
                   onDelete={handleDelete}
                   onMove={setMovingEmployee}
+                  onConvert={setConvertingEmployee}
                 />
               ))}
             </div>
@@ -593,6 +702,13 @@ export default function Employees() {
 
       {isCreating && <EmployeeModal onClose={() => setIsCreating(false)} onSaved={handleCreated} />}
       {editing && <EmployeeModal employee={editing} onClose={() => setEditing(null)} onSaved={handleUpdated} />}
+      {convertingEmployee && (
+        <ConvertEmployeeModal
+          employee={convertingEmployee}
+          onClose={() => setConvertingEmployee(null)}
+          onConverted={handleConverted}
+        />
+      )}
 
       {isManageCategoriesOpen && (
         <ManageCategoriesModal

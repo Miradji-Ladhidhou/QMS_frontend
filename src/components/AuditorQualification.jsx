@@ -38,7 +38,7 @@ export default function AuditorQualification({ userId, qualifications, detailed 
     <div className="mt-1.5 text-xs text-slate-600">
       {badge}
       <p className="mt-1">{describeQualification(qualification)}</p>
-      <Link to={`/trainings?training=${trainingId}`} className="mt-0.5 inline-flex items-center gap-1 font-medium text-primary hover:underline">
+      <Link to={`/trainings/${trainingId}`} className="mt-0.5 inline-flex items-center gap-1 font-medium text-primary hover:underline">
         <GraduationCap size={13} />
         {qualification.status === 'qualified' ? 'Voir la formation' : 'Voir la formation / programmer une session'}
       </Link>
