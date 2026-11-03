@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronRight, Clock3, FileCheck2, XCircle } from 'lucide-react';
 import { api } from '../lib/api.js';
-import { isManagerRole } from '../lib/roles.js';
-import { useCurrentUser } from '../lib/useCurrentUser.js';
 import { useSort } from '../lib/useSort.js';
 import DecisionModal from '../components/DecisionModal.jsx';
 import SortSelect from '../components/SortSelect.jsx';
@@ -31,15 +29,10 @@ function waitingDays(dateStr) {
 }
 
 export default function MyApprovals() {
-  const currentUser = useCurrentUser();
-  const canValidateProcedures = isManagerRole(currentUser?.role);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [decisionTarget, setDecisionTarget] = useState(null);
-  const [pendingProcedures, setPendingProcedures] = useState([]);
-  const [proceduresError, setProceduresError] = useState('');
-  const [proceduresLoading, setProceduresLoading] = useState(false);
   const { sorted: sortedItems, sortKey, direction, setSortKey, toggleSort } = useSort(
     items,
     getApprovalSortValue,
@@ -60,30 +53,9 @@ export default function MyApprovals() {
     }
   }
 
-  // Pas d'approbateur désigné à l'avance sur les procédures (n'importe quel admin/manager peut
-  // valider, voir procedures.js#validate) : contrairement à /workflows/mine, cette liste n'est
-  // donc pas filtrée "assignée à moi" — juste réservée aux rôles qui peuvent effectivement agir.
-  async function loadPendingProcedures() {
-    setProceduresLoading(true);
-    setProceduresError('');
-    try {
-      const { data } = await api.get('/procedures/pending-validations');
-      setPendingProcedures(data);
-    } catch {
-      setProceduresError('Impossible de charger les procédures en attente de validation.');
-    } finally {
-      setProceduresLoading(false);
-    }
-  }
-
   useEffect(() => {
     loadPending();
   }, []);
-
-  useEffect(() => {
-    if (canValidateProcedures) loadPendingProcedures();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canValidateProcedures]);
 
   function handleDecided() {
     setDecisionTarget(null);
@@ -95,14 +67,11 @@ export default function MyApprovals() {
       <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">Mes approbations</h1>
       <PageGuide id="my-approvals" />
 
-      {!loading && !error && !proceduresLoading && (
+      {!loading && !error && (
         <section aria-label="Résumé de la file d'approbations" className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[
-            { label: 'À traiter', value: items.length + pendingProcedures.length, detail: 'Total des éléments en attente', accent: 'text-primary' },
+            { label: 'À traiter', value: items.length, detail: 'Total des éléments en attente', accent: 'text-primary' },
             { label: 'Documents', value: items.length, detail: 'Approbations qui vous sont assignées', accent: 'text-slate-900' },
-            ...(canValidateProcedures
-              ? [{ label: 'Procédures', value: pendingProcedures.length, detail: 'À valider par un admin ou manager', accent: 'text-slate-900' }]
-              : []),
           ].map((stat) => (
             <div key={stat.label} className="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
               <p className="text-xs font-medium text-slate-500">{stat.label}</p>
@@ -200,75 +169,6 @@ export default function MyApprovals() {
               </div>
             </div>
           ))}
-        </div>
-      )}
-
-      {canValidateProcedures && (
-        <div className="mt-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-900">Procédures à valider</h2>
-            {!proceduresLoading && pendingProcedures.length > 0 && (
-              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                {pendingProcedures.length} en attente
-              </span>
-            )}
-          </div>
-
-          {proceduresError && (
-            <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-              {proceduresError}
-            </p>
-          )}
-
-          {proceduresLoading ? (
-            <div className="mt-4 space-y-3">
-              {[0, 1].map((key) => (
-                <div key={key} className="h-16 animate-pulse rounded-xl border border-slate-200 bg-white" />
-              ))}
-            </div>
-          ) : !proceduresError && pendingProcedures.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-slate-300 p-6 text-center">
-              <p className="text-sm font-medium text-slate-700">Aucune procédure ne demande votre validation.</p>
-              <p className="mt-1 text-sm text-slate-500">Les procédures soumises apparaîtront ici avec leur date de soumission.</p>
-            </div>
-          ) : !proceduresError ? (
-            <div className="mt-4 space-y-3">
-              {pendingProcedures.map((item) => (
-                <Link
-                  key={item.id}
-                  to={`/procedures/${item.procedure.id}`}
-                  className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-primary/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
-                        <FileCheck2 size={13} />
-                        Validation de procédure
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {item.submitted_at ? `Soumise le ${formatDate(item.submitted_at)}` : 'Soumise pour validation'}
-                      </span>
-                      <span className="text-xs text-slate-500">Échéance non définie</span>
-                    </div>
-                    <p className="font-medium text-slate-900">{item.procedure.title}</p>
-                    <p className="text-sm text-slate-500">
-                      {item.procedure.number} · v{item.version}
-                      {waitingDays(item.submitted_at) !== null && (
-                        <span className="ml-2 inline-flex items-center gap-1">
-                          <Clock3 size={13} />
-                          En attente depuis {waitingDays(item.submitted_at)} j
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 self-start rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 sm:self-center">
-                    Examiner et valider
-                    <ChevronRight size={16} />
-                  </span>
-                </Link>
-              ))}
-            </div>
-          ) : null}
         </div>
       )}
 

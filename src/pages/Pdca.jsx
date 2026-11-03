@@ -26,7 +26,6 @@ import ManageCategoriesModal from '../components/ManageCategoriesModal.jsx';
 import SortSelect from '../components/SortSelect.jsx';
 import ExportMenu from '../components/ExportMenu.jsx';
 import PageGuide from '../components/PageGuide.jsx';
-import ModuleQuickProcedure from '../components/ModuleQuickProcedure.jsx';
 import Pagination from '../components/Pagination.jsx';
 
 const CATEGORIES_BASE_URL = '/module-categories';
@@ -38,8 +37,7 @@ function formatDate(dateStr) {
 }
 
 // Pas de statut "overdue" dédié en base (contrairement aux CAPA) — juste une date cible
-// dépassée, calculée ici à l'affichage. Un projet déjà clôturé n'a plus de retard à signaler,
-// même logique que isReviewOverdue dans Procedures.jsx.
+// dépassée, calculée ici à l'affichage. Un projet déjà clôturé n'a plus de retard à signaler.
 function isTargetOverdue(pdca) {
   if (!pdca.target_date || pdca.status === 'closed') return false;
   return pdca.target_date < new Date().toISOString().slice(0, 10);
@@ -470,7 +468,6 @@ export default function Pdca() {
         </div>
       </div>
       <PageGuide id="pdca" />
-      <ModuleQuickProcedure id="pdca" />
 
       {error && <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
       {exportError && <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{exportError}</p>}

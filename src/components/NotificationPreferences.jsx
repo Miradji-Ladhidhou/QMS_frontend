@@ -7,7 +7,6 @@ const TOGGLE_LABELS = {
   email_training_renewal: 'Renouvellement de formation',
   email_approval_requests: "Demandes d'approbation",
   email_task_due: 'Tâches à échéance',
-  email_procedure_review: 'Procédures à réviser',
   email_risk_review: 'Risques à revoir',
   email_supplier_alerts: 'Fournisseurs (évaluation à faire, certificat qui expire)',
   email_haccp_alerts: 'Alertes HACCP (relevés en retard, dérives, revue du plan)',

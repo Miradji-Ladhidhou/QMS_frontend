@@ -12,7 +12,6 @@ import {
   ClipboardList,
   Eye,
   FilePlus2,
-  FileCheck,
   FileText,
   GraduationCap,
   HelpCircle,
@@ -75,22 +74,6 @@ const SECTIONS = [
           Chaque document appartient à un <strong>dossier</strong> (bouton <strong>Gérer les dossiers</strong> en haut de la
           page Documents) : un dossier peut être laissé ouvert à tout le monde, ou <strong>restreint</strong> à des
           personnes/groupes précis.
-        </p>
-      </>
-    ),
-  },
-  {
-    icon: FileCheck,
-    title: 'Procédures et validation documentaire',
-    body: (
-      <>
-        <p>
-          Rédigez une procédure par sections, ajoutez des tableaux, encadrés, listes et documents associés, puis créez une
-          <strong> nouvelle version</strong> lorsque le contenu évolue.
-        </p>
-        <p className="mt-2">
-          Soumettez-la à approbation, suivez son statut et exportez la version en <strong>Word ou PDF</strong>. Les documents
-          approuvés restent traçables dans leur historique.
         </p>
       </>
     ),
@@ -338,11 +321,10 @@ const CHECKLIST = [
     ],
   },
   {
-    title: 'Ajouter les documents et procédures de référence',
-    description: 'Centralisez vos documents utiles et soumettez les procédures à validation.',
+    title: 'Ajouter les documents de référence',
+    description: 'Centralisez vos documents utiles et soumettez-les à validation.',
     links: [
       { to: '/documents', label: 'Documents' },
-      { to: '/procedures', label: 'Procédures' },
     ],
   },
   {
@@ -369,7 +351,7 @@ const SECTION_GROUPS = [
   },
   {
     title: 'Documents et validations',
-    sectionTitles: ['Documents', 'Procédures et validation documentaire', 'Mes approbations', 'Politique qualité'],
+    sectionTitles: ['Documents', 'Mes approbations', 'Politique qualité'],
   },
   {
     title: 'Améliorer et traiter les écarts',

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { GraduationCap, Link2, Plus, X } from 'lucide-react';
 import { api } from '../../lib/api.js';
 
-const KIND_LABELS = { supplier: 'Fournisseur (matières premières)', training: 'Formation requise', procedure: 'Procédure' };
+const KIND_LABELS = { supplier: 'Fournisseur (matières premières)', training: 'Formation requise' };
 const FIELD_CLASS =
   'w-full rounded-md border border-slate-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary sm:py-2 sm:text-sm';
 
@@ -15,8 +15,8 @@ const TRAINING_STATUS = {
   exempt: { label: 'Dispensé', style: 'bg-slate-100 text-slate-500' },
 };
 
-// Ce dont dépend le plan : fournisseurs des matières premières, formations que doivent avoir suivies les
-// opérateurs de surveillance, procédures. Pour chaque formation liée, on vérifie que les responsables de
+// Ce dont dépend le plan : fournisseurs des matières premières et formations que doivent avoir suivies les
+// opérateurs de surveillance. Pour chaque formation liée, on vérifie que les responsables de
 // surveillance des CCP l'ont suivie et qu'elle n'est pas échue.
 export default function HaccpLinksCard({ planId, canManage, refreshKey }) {
   const [links, setLinks] = useState(null);
@@ -92,7 +92,7 @@ export default function HaccpLinksCard({ planId, canManage, refreshKey }) {
       </div>
 
       {links.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-400">Aucun fournisseur, formation ou procédure lié à ce plan.</p>
+        <p className="mt-2 text-sm text-slate-400">Aucun fournisseur ou formation lié à ce plan.</p>
       ) : (
         <ul className="mt-2 space-y-1.5">
           {links.map((link) => (

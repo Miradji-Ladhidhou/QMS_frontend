@@ -1666,7 +1666,7 @@ function BackupStatusPanel({ status }) {
 
 // Noms techniques (job_name, voir jobs/*.js côté backend) -> libellé lisible pour le support.
 const JOB_LABELS = {
-  notificationJob: 'Notifications quotidiennes (échéances CAPA, formations, procédures...)',
+  notificationJob: 'Notifications quotidiennes (échéances CAPA, formations, documents...)',
   backupJob: 'Sauvegarde automatique de la base de données',
   driveTokenRefreshJob: 'Rafraîchissement des jetons Google Drive',
   dashboardSnapshotJob: 'Instantané quotidien du tableau de bord',
@@ -1731,15 +1731,6 @@ const AI_FEATURE_LABELS = {
   risk_suggestion: 'Suggestion de risque',
   risk_treatment: 'Traitement de risque',
   pdca_phase: 'Phase PDCA',
-  procedure_draft: 'Brouillon de procédure',
-  procedure_draft_from_qqoqccp: 'Brouillon de procédure (depuis QQOQCCP)',
-  procedure_compliance_check: 'Vérification de conformité',
-  procedure_compliance_fix: 'Correction de conformité',
-  procedure_distribution_sheet: 'Fiche de diffusion',
-  procedure_version_comparison: 'Comparaison de versions',
-  procedure_revision_from_capa: 'Révision de procédure (depuis CAPA)',
-  procedure_full_plan: 'Génération complète — plan',
-  procedure_subsection: 'Génération complète — sous-section',
 };
 
 const AI_CATEGORY_LABELS = {

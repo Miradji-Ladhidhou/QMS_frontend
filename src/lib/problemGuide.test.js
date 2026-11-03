@@ -5,7 +5,7 @@ import { PROBLEM_CONCEPTS } from './problemConcepts.js';
 
 const allModules = [
   'complaints', 'customer-satisfaction', 'nonconforming-outputs', 'capas', 'qqoqccp',
-  'suppliers', 'accidents', 'risks', 'trainings', 'employees', 'procedures', 'documents',
+  'suppliers', 'accidents', 'risks', 'trainings', 'employees', 'documents',
   'planning', 'kpis', 'pdca', 'audits', 'haccp',
 ];
 
@@ -27,7 +27,7 @@ test('matches natural French problem descriptions to real QMS modules', () => {
   assert.ok(recommend('Nous avons identifié un risque').some(({ id }) => id === 'risks'));
   assert.ok(recommend('Un client est mécontent').some(({ id }) => id === 'complaints'));
   assert.ok(recommend('Nous recevons des produits défectueux d’un fournisseur').some(({ id }) => id === 'suppliers'));
-  assert.ok(recommend('Nos employés ne maîtrisent pas une procédure').some(({ id }) => id === 'procedures'));
+  assert.ok(recommend('Nos employés ne maîtrisent pas une procédure').some(({ id }) => id === 'documents'));
 });
 
 test('never recommends modules disabled for the tenant or hidden from the user', () => {

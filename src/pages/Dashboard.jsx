@@ -94,14 +94,12 @@ const ACTIVITY_MODULE_LABELS = {
   complaints: 'Réclamation',
   risks: 'Risque',
   documents: 'Document',
-  procedures: 'Procédure',
   haccp: 'HACCP',
 };
 
 const DUE_MODULE_LABELS = {
   capa: 'CAPA',
   document: 'Document',
-  procedure: 'Procédure',
   training: 'Formation',
   task: 'Tâche',
   audit: 'Audit',
@@ -333,7 +331,6 @@ export default function Dashboard() {
   ];
   const zeroWidgetCount = stats ? [
     !isMember && isModuleVisible('documents') && stats.documents.to_review,
-    !isMember && isModuleVisible('procedures') && stats.procedures.to_review,
     isModuleVisible('trainings') && stats.trainings.to_renew,
     !isMember && isModuleVisible('kpis') && stats.kpis.off_target,
     !isMember && isModuleVisible('haccp') && stats.haccp.active_plans,
@@ -508,19 +505,6 @@ export default function Dashboard() {
           ) : (
             <WidgetCard title="Documents à réviser" to="/documents" value={stats.documents.to_review} showZeroMetrics={showZeroMetrics}>
               <BigNumber value={stats.documents.to_review} suffix="document(s) à réviser sous 30 jours" />
-            </WidgetCard>
-          ))}
-
-        {!isMember &&
-          isModuleVisible('procedures') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title="Procédures à réviser" to="/procedures" value={stats.procedures.to_review} showZeroMetrics={showZeroMetrics}>
-              <BigNumber
-                value={stats.procedures.to_review}
-                suffix="procédure(s) à réviser sous 30 jours"
-              />
             </WidgetCard>
           ))}
 

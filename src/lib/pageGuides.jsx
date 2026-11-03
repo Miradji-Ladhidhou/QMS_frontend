@@ -16,15 +16,13 @@ export const PAGE_GUIDES = {
       </p>
     ),
     example:
-      "vous voyez que la procédure « Contrôle réception » est à réviser le 15, que Marie doit renouveler son habilitation CACES avant le 30, et vous ajoutez la tâche « Préparer l'audit blanc ».",
+      "vous voyez que le document « Contrôle réception » est à réviser le 15, que Marie doit renouveler son habilitation CACES avant le 30, et vous ajoutez la tâche « Préparer l'audit blanc ».",
   },
   documents: {
     title: 'La bibliothèque documentaire',
     body: (
       <p>
         Procédures, formulaires et enregistrements avec <strong>versions</strong>, piste d'audit et accès organisés par dossier.
-        Une procédure existante peut être reprise depuis sa fiche pour ouvrir un brouillon dans le circuit Procédures, sans
-        modifier le document source.
       </p>
     ),
   },
@@ -76,14 +74,17 @@ export const PAGE_GUIDES = {
     more: (
       <>
         <p>
-          Chaque « Enregistrer » crée une <strong>session</strong> (une date, un groupe de personnes formées ensemble) :
-          la carte affiche « X sessions · Y réalisations ». Pour <strong>ranger une réalisation existante</strong>{' '}
-          (« Sans session »), dépliez la carte, cliquez sur le crayon de la réalisation puis choisissez sa{' '}
-          <strong>Session</strong>, ou « + Nouvelle session » pour en créer une à une autre date.
+          La liste présente une formation par ligne : cliquez dessus pour ouvrir sa <strong>page dédiée</strong>{' '}
+          (renouvellements, sessions, QCM). Chaque « Enregistrer » crée une <strong>session</strong> (une date, un groupe de
+          personnes formées ensemble). Le panneau <strong>Suivi des renouvellements</strong> ne regarde que la{' '}
+          <strong>dernière réalisation de chaque personne</strong> : une session ancienne déjà renouvelée n'est plus comptée
+          « en retard », et « Enregistrer un renouvellement » pré-coche les personnes expirées ou à échéance. Pour{' '}
+          <strong>ranger une réalisation existante</strong> (« Sans session »), cliquez sur le crayon de la réalisation puis
+          choisissez sa <strong>Session</strong>, ou « + Nouvelle session » pour en créer une à une autre date.
         </p>
         <p>
           <strong>Résumé et QCM :</strong> saisissez un <strong>résumé</strong> dans « Modifier la formation », puis créez le{' '}
-          <strong>QCM</strong> (questions, réponses, bonnes réponses, seuil de réussite) avec le bouton « Créer le QCM » de la carte :
+          <strong>QCM</strong> (questions, réponses, bonnes réponses, seuil de réussite) avec le bouton « Créer le QCM » de la page de la formation :
           il sert pour toutes les sessions et se modifie quand la procédure évolue. Dans une session, « Envoyer le QCM » envoie à
           chaque personne un lien par email <strong>valable 48 h</strong> (pour un salarié sans compte, saisissez son email à
           l'envoi). Elle saisit son email, lit le résumé, répond au QCM, et la réalisation passe automatiquement à{' '}
@@ -265,20 +266,6 @@ export const PAGE_GUIDES = {
     example:
       "revue annuelle : on présente les KPI, les audits et les réclamations de l'année → décision « investir dans une 2ᵉ ligne de conditionnement », action confiée au responsable production.",
   },
-  procedures: {
-    title: 'Rédiger et faire vivre les procédures',
-    body: (
-      <p>
-        Écriture assistée d'une procédure et circuit de <strong>relecture / approbation</strong>. Complémentaire de
-        Documents, orienté rédaction. Depuis Documents, reprenez une procédure existante en brouillon, toujours liée à son
-        document source. Les pièces jointes suivent le stockage cloud configuré dans Documents. La conversion ne vaut pas
-        approbation.
-      </p>
-    ),
-    example:
-      "rédiger « PR-07 Gestion des non-conformités » : brouillon → relecture par le responsable qualité → approbation → publication comme document officiel.",
-    exampleCollapsible: true,
-  },
   accidents: {
     title: 'Accidents et presqu’accidents du travail',
     body: (
@@ -414,7 +401,7 @@ export const PAGE_GUIDES = {
         <p>
           <strong>Marquer revu</strong> enregistre que vous avez réexaminé le risque (même inchangé) et fixe la prochaine revue ; le
           responsable reçoit un rappel 7 jours avant, le jour même, puis chaque semaine de retard. <strong>Éléments liés</strong> rattache
-          un audit, un fournisseur, un KPI ou une procédure. <strong>Exporter</strong> produit la fiche du risque en PDF ou Word.
+          un audit, un fournisseur ou un KPI. <strong>Exporter</strong> produit la fiche du risque en PDF ou Word.
         </p>
       </>
     ),
@@ -549,16 +536,6 @@ export const PAGE_GUIDES = {
     ),
     example: "vous remplacez le fichier et notez « mise à jour du logigramme » → v4 créée, la v3 reste consultable dans l'historique.",
   },
-  procedureDetail: {
-    title: "Rédaction d'une procédure",
-    body: (
-      <p>
-        <strong>Brouillon → En relecture → Approuvée.</strong> Une fois approuvée, la procédure peut être publiée comme
-        document du système qualité.
-      </p>
-    ),
-    example: "vous rédigez les sections, vous envoyez en relecture au responsable qualité, il approuve, vous publiez.",
-  },
   moduleKpis: {
     title: 'Les indicateurs qui comptent, calculés pour vous',
     body: (
@@ -633,7 +610,7 @@ export const PAGE_GUIDES = {
         <p>
           <strong>Revue du plan :</strong> la revue annuelle est programmée à l'activation (rappel 7 jours avant, le jour même, puis chaque semaine de
           retard). « Marquer revu » conserve une <strong>version</strong> du plan ; « Versions » montre ce qui a changé, quand et par qui.{' '}
-          <strong>Éléments liés</strong> rattache fournisseurs, procédures et formations requises — l'application vérifie que les responsables de surveillance
+          <strong>Éléments liés</strong> rattache fournisseurs et formations requises — l'application vérifie que les responsables de surveillance
           sont formés. <strong>Exporter</strong> : PDF ou Word du plan ; fiche PDF de chaque point critique et fiche de relevés vierge à imprimer (espace Relevés).
         </p>
       </>

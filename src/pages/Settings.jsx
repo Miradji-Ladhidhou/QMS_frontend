@@ -52,11 +52,6 @@ const TAB_GROUPS = [
     ],
   },
 ];
-// La personnalisation du gabarit des procédures (couleur, options visuelles, structure de
-// sections, logo, aperçu) se passe désormais directement sur la page Procédures — bouton
-// "Paramètres du gabarit" (voir Procedures.jsx#ProcedureTemplateSettingsModal), plus ici (voir
-// le plan de refonte de la mise en page des procédures, point 2 : "tout doit se passer à cet
-// endroit, pas une page de configuration séparée ailleurs dans l'app").
 
 export default function Settings() {
   const currentUser = useCurrentUser();

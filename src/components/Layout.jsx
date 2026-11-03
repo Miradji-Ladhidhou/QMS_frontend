@@ -9,7 +9,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   Contact,
-  FileCheck,
   FileText,
   GraduationCap,
   HelpCircle,
@@ -113,11 +112,11 @@ export const NAV_ITEMS = [
   // dessous, qui reste alwaysVisible pour préserver l'accessibilité de Politique qualité —
   // ISO 9001 §5.2) : n'apparaît plus comme lien séparé dans le menu latéral.
   { key: 'documents', to: '/documents', label: 'Documents', icon: FileText },
-  // Fusionne Documents, Procédures ('procedures' plus bas), Mes approbations ('my-approvals'
+  // Fusionne Documents, Mes approbations ('my-approvals'
   // plus bas) et Politique qualité (voir DocumentsHub.jsx) — lien de menu volontairement
   // alwaysVisible (pas de `key` propre, comme l'était Politique qualité seule auparavant) :
   // ISO 9001 §5.2 exige que la politique qualité reste joignable quel que soit ce que l'admin a
-  // caché pour un rôle, y compris si 'documents', 'procedures' ou 'my-approvals' sont masqués —
+  // caché pour un rôle, y compris si 'documents' ou 'my-approvals' sont masqués —
   // DocumentsHub.jsx n'affiche alors plus que l'onglet Politique qualité. Voir aussi le
   // commentaire équivalent sur 'prise-en-main' plus bas.
   // matchPaths : métadonnées historiques du lien fusionné, masqué dans le menu actuel.
@@ -132,10 +131,9 @@ export const NAV_ITEMS = [
     icon: FileText,
     hiddenFromSidebar: true,
     alwaysVisible: true,
-    matchPaths: ['/documents', '/procedures', '/my-approvals', '/quality-policy'],
+    matchPaths: ['/documents', '/my-approvals', '/quality-policy'],
     children: [
       { to: '/documents', label: 'Documents', icon: FileText, menuKey: 'documents' },
-      { to: '/procedures', label: 'Procédures', icon: FileCheck, menuKey: 'procedures' },
       { to: '/my-approvals', label: 'Mes approbations', icon: CheckSquare, menuKey: 'my-approvals' },
       { to: '/quality-policy', label: 'Politique qualité', icon: ScrollText },
     ],
@@ -234,11 +232,6 @@ export const NAV_ITEMS = [
   // Gardée uniquement pour la configuration de visibilité (voir commentaire sur 'audits'
   // plus haut) : n'apparaît plus comme lien séparé dans le menu latéral.
   { key: 'management-reviews', to: '/management-reviews', label: 'Revues de direction', icon: Users2 },
-  // Gardée uniquement pour la configuration de visibilité (voir le lien fusionné sur
-  // 'documents' plus haut, qui reste alwaysVisible pour préserver l'accessibilité de
-  // Politique qualité — ISO 9001 §5.2) : n'apparaît plus comme lien séparé dans le menu
-  // latéral.
-  { key: 'procedures', to: '/procedures', label: 'Procédures', icon: FileCheck },
   // Fusionné avec Non-conformités produit/service (voir Incidents.jsx, qui assemble les deux
   // pages en onglets) sous ce seul lien de menu — même principe que 'complaints' plus haut :
   // l'entrée 'nonconforming-outputs' plus bas reste dans ce tableau pour
@@ -371,7 +364,6 @@ export default function Layout() {
     '/haccp': 'haccp',
     '/suppliers': 'suppliers',
     '/management-reviews': 'management-reviews',
-    '/procedures': 'procedures',
     '/accidents': 'accidents',
     '/pdca': 'pdca',
     '/nonconforming-outputs': 'nonconforming-outputs',

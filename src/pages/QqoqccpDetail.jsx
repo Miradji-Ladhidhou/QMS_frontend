@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSmartBack } from '../lib/useSmartBack.js';
-import { ArrowLeft, Check, ClipboardCheck, ClipboardPlus, FileCheck, Loader2, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardCheck, ClipboardPlus, Loader2, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
 import { AiModuleGate } from '../lib/aiModules.jsx';
 import { api } from '../lib/api.js';
 import { generateAi } from '../lib/aiGenerations.js';
@@ -596,24 +596,6 @@ export default function QqoqccpDetail() {
     );
   }
 
-  // Toujours proposé, indépendamment de la CAPA (les deux peuvent naître de la même analyse) —
-  // navigue vers la liste des procédures, qui ouvre automatiquement le formulaire de création
-  // avec un brouillon généré par l'IA à partir de cette analyse (voir Procedures.jsx).
-  function renderProcedureAction() {
-    return (
-      <AiModuleGate module="procedures">
-      <button
-        type="button"
-        onClick={() => navigate(`/procedures?fromQqoqccp=${analysis.id}`)}
-        className="mt-2 flex items-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-      >
-        <FileCheck size={18} />
-        Créer une procédure depuis cette analyse
-      </button>
-      </AiModuleGate>
-    );
-  }
-
   if (loading) {
     return <div className="h-40 animate-pulse rounded-xl border border-slate-200 bg-white" />;
   }
@@ -832,7 +814,6 @@ export default function QqoqccpDetail() {
           sous le résultat IA plus bas). */}
       {!hasSuggestion && renderCapaAction()}
       {!hasSuggestion && renderCloseAction()}
-      {!hasSuggestion && renderProcedureAction()}
 
       {hasSuggestion && (
         <div className="mt-6 rounded-xl border-2 border-dashed border-purple-300 bg-purple-50/40 p-5">
@@ -878,7 +859,6 @@ export default function QqoqccpDetail() {
 
       {hasSuggestion && renderCapaAction()}
       {hasSuggestion && renderCloseAction()}
-      {hasSuggestion && renderProcedureAction()}
 
       {showCapaForm && capaForm && (
         <CapaAdjustmentForm

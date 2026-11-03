@@ -304,10 +304,10 @@ export default function Landing() {
                   De bonnes pistes pour passer à l’action.
                 </h3>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-white/80 sm:text-base">
-                  Obtenez des propositions pour vos procédures, vos risques, vos plans d’action et vos démarches HACCP. Vous les relisez, les adaptez et gardez la décision.
+                  Obtenez des propositions pour vos risques, vos plans d’action et vos démarches HACCP. Vous les relisez, les adaptez et gardez la décision.
                 </p>
                 <div className="mt-6 flex flex-wrap gap-2">
-                  {['Procédures', 'CAPA & risques', 'HACCP', 'Diagnostic'].map((label) => (
+                  {['CAPA & risques', 'HACCP', 'Diagnostic'].map((label) => (
                     <span key={label} className="rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-white/90">
                       {label}
                     </span>

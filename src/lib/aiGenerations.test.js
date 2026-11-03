@@ -56,14 +56,14 @@ describe('Reprise IA côté navigateur', () => {
   });
 
   it('retrouve un brouillon de création sans sessionStorage, localStorage ni appel IA', async () => {
-    const draft = { input: { title: 'Procédure' }, result: { sections: [] } };
+    const draft = { input: { title: 'Risque' }, result: { sections: [] } };
     const restore = vi.fn();
     mocks.get.mockResolvedValue({ data: { draft } });
-    useLatestAiDraft('/procedures/generate-draft', restore, vi.fn());
+    useLatestAiDraft('/risks/service-suggestion', restore, vi.fn());
     mount();
     await vi.waitFor(() => expect(restore).toHaveBeenCalledWith(draft));
     expect(mocks.get).toHaveBeenCalledWith('/ai/drafts', expect.objectContaining({
-      params: { endpoint: '/procedures/generate-draft', service: undefined },
+      params: { endpoint: '/risks/service-suggestion', service: undefined },
     }));
     expect(mocks.post).not.toHaveBeenCalled();
   });
@@ -128,9 +128,9 @@ describe('Reprise IA côté navigateur', () => {
     mocks.get.mockReturnValue(new Promise((resolve) => { finishRead = resolve; }));
     mocks.post.mockResolvedValue({ data: { sections: ['Nouveau résultat'] } });
     const restore = vi.fn();
-    useLatestAiDraft('/procedures/generate-draft', restore, vi.fn());
+    useLatestAiDraft('/risks/service-suggestion', restore, vi.fn());
     mount();
-    await generateAi('/procedures/generate-draft', { title: 'Nouvelle procédure' }, true);
+    await generateAi('/risks/service-suggestion', { title: 'Nouveau risque' }, true);
     finishRead({ data: { draft: { result: { sections: ['Ancien résultat'] } } } });
     await Promise.resolve();
     expect(restore).not.toHaveBeenCalled();

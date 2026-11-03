@@ -7,7 +7,7 @@ export const SIDEBAR_CATEGORIES = [
   {
     id: 'qualite',
     label: 'QUALITÉ',
-    paths: ['/documents', '/procedures', '/capas', '/nonconforming-outputs', '/audits', '/complaints', '/customer-satisfaction', '/my-approvals', '/quality-policy'],
+    paths: ['/documents', '/capas', '/nonconforming-outputs', '/audits', '/complaints', '/customer-satisfaction', '/my-approvals', '/quality-policy'],
   },
   {
     id: 'risques',

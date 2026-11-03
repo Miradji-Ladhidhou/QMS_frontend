@@ -4,7 +4,7 @@ import { getActiveSidebarCategory, getSidebarCategories, getSidebarPermanentItem
 
 const expectedPaths = [
   ['/kpis', '/planning', '/pdca', '/management-reviews'],
-  ['/documents', '/procedures', '/capas', '/nonconforming-outputs', '/audits', '/complaints', '/customer-satisfaction', '/my-approvals', '/quality-policy'],
+  ['/documents', '/capas', '/nonconforming-outputs', '/audits', '/complaints', '/customer-satisfaction', '/my-approvals', '/quality-policy'],
   ['/risks', '/accidents', '/haccp', '/qqoqccp'],
   ['/trainings', '/employees', '/services', '/suppliers'],
 ];
@@ -33,8 +33,8 @@ test('all sidebar links occur exactly once in the requested order', () => {
   assert.deepEqual(topItems.map((item) => item.to), ['/', '/guide-resolution']);
   assert.deepEqual(getSidebarTopItems([...items].reverse(), { role: 'admin' }).map((item) => item.to), ['/', '/guide-resolution']);
   const allItems = [...topItems, ...categories.flatMap((category) => category.items), ...permanentItems];
-  assert.equal(allItems.length, 26);
-  assert.equal(new Set(allItems.map((item) => item.to)).size, 26);
+  assert.equal(allItems.length, 25);
+  assert.equal(new Set(allItems.map((item) => item.to)).size, 25);
   assert.equal(categories.length, 4);
   assert.deepEqual(categories.map((category) => category.label), ['PILOTAGE', 'QUALITÉ', 'RISQUES & SÉCURITÉ', 'RESSOURCES']);
 });
@@ -113,11 +113,11 @@ test('legacy hidden groups and admin-only rules are preserved', () => {
   ];
   for (const role of ['manager', 'member']) {
     const categories = getSidebarCategories(additionalItems, { role });
-    assert.equal(categories.flatMap((category) => category.items).length, 21);
+    assert.equal(categories.flatMap((category) => category.items).length, 20);
     assert.equal(getSidebarPermanentItems(additionalItems, { role }).length, 3);
   }
   const adminCategories = getSidebarCategories(additionalItems, { role: 'admin' });
-  assert.equal(adminCategories.flatMap((category) => category.items).length, 22);
+  assert.equal(adminCategories.flatMap((category) => category.items).length, 21);
   assert.equal(getSidebarPermanentItems(additionalItems, { role: 'admin' }).length, 3);
 });
 

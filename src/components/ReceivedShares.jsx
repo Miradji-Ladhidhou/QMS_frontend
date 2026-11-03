@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { openBlankTab } from '../lib/openInNewTab.js';
-import SharedProcedureEditor from './SharedProcedureEditor.jsx';
 import SharedSupplierFiles from './SharedSupplierFiles.jsx';
 
 const PATHS = {
   document: 'documents', capa: 'capas', complaint: 'complaints', qqoqccp: 'qqoqccp',
-  procedure: 'procedures', accident: 'accidents', pdca: 'pdca', audit: 'audits',
+  accident: 'accidents', pdca: 'pdca', audit: 'audits',
   management_review: 'management-reviews', risk: 'risks', haccp_plan: 'haccp/plans',
   supplier: 'suppliers', nonconforming_output: 'nonconforming-outputs',
   customer_satisfaction: 'customer-satisfaction', employee: 'employees',
@@ -145,18 +144,17 @@ export default function ReceivedShares({ revision = 0 }) {
       <h3 className="font-semibold">{active.label}</h3>
       <div className="flex flex-wrap gap-3 text-sm">
         {detail.permissions.can_export && <button type="button" onClick={exportData} className="rounded border border-slate-300 px-3 py-2">Exporter les données (JSON)</button>}
-        {detail.permissions.can_edit && !['procedure', 'quality_policy'].includes(active.resource_type) &&
+        {detail.permissions.can_edit && active.resource_type !== 'quality_policy' &&
           <button type="button" onClick={() => setEditing((value) => !value)} className="rounded border border-slate-300 px-3 py-2" disabled={busy}>{editing ? 'Annuler' : 'Modifier la fiche'}</button>}
         {detail.permissions.can_edit && active.resource_type === 'document' &&
           <label className="cursor-pointer rounded border border-slate-300 px-3 py-2">Remplacer le fichier (nouvelle version)
             <input type="file" disabled={busy} onChange={replaceDocument} className="hidden" /></label>}
         {active.resource_type === 'document' && detail.permissions.can_export &&
           <button type="button" onClick={downloadDocument} className="rounded border border-slate-300 px-3 py-2">Télécharger le fichier</button>}
-        {['procedure', 'quality_policy'].includes(active.resource_type) && <Link to={`/${PATHS[active.resource_type]}${active.resource_type === 'procedure' ? `/${active.resource_id}` : ''}`} className="text-primary">
+        {active.resource_type === 'quality_policy' && <Link to={`/${PATHS[active.resource_type]}`} className="text-primary">
           Ouvrir le module et son workflow de versions
         </Link>}
       </div>
-      {detail.permissions.can_edit && active.resource_type === 'procedure' && <SharedProcedureEditor key={active.resource_id} id={active.resource_id} />}
       {active.resource_type === 'supplier' && <SharedSupplierFiles key={active.resource_id} id={active.resource_id} canEdit={detail.permissions.can_edit} canExport={detail.permissions.can_export} />}
       {active.resource_type === 'quality_policy' && <p className="text-sm text-slate-500">Une politique publiée reste immuable. Seul un administrateur peut publier une nouvelle version.</p>}
       {editing ? <form onSubmit={save} className="space-y-3">

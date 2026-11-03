@@ -1,24 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import {
-  Award,
   BadgeCheck,
-  ChevronDown,
-  ChevronUp,
-  ClipboardList,
+  ChevronRight,
   Download,
-  FileSignature,
   FolderCog,
   FolderInput,
   FolderPlus,
   Grid3x3,
-  History,
   Loader2,
+  MoreVertical,
   Pencil,
   Plus,
-  Send,
   Trash2,
-  UserCheck,
   UserX,
   X,
 } from 'lucide-react';
@@ -30,16 +24,15 @@ import {
   exportToWord,
   exportToDrive,
   postForPdfDownload,
-  getPdfDownload,
-  getWordDownload,
 } from '../lib/pdfExport.js';
-import { CAPA_EFFECTIVENESS_LABELS, CAPA_EFFECTIVENESS_STYLES } from '../lib/capaStatus.js';
+import { CAPA_EFFECTIVENESS_LABELS } from '../lib/capaStatus.js';
 import { isManagerRole } from '../lib/roles.js';
 import { useCurrentUser } from '../lib/useCurrentUser.js';
 import { useTenant } from '../lib/useTenant.js';
 import { useSort } from '../lib/useSort.js';
 import { useFolderNavigation } from '../lib/useFolderNavigation.js';
 import { resolvePersonalCategoryId } from '../lib/personalCategory.js';
+import { countOverduePeople } from '../lib/trainingStatus.js';
 import SortSelect from '../components/SortSelect.jsx';
 import AutoTextarea from '../components/AutoTextarea.jsx';
 import BulkSelectionBar from '../components/BulkSelectionBar.jsx';
@@ -53,20 +46,16 @@ import FolderPickerModal from '../components/FolderPickerModal.jsx';
 import NewFolderModal from '../components/NewFolderModal.jsx';
 import ExportMenu from '../components/ExportMenu.jsx';
 import PageGuide from '../components/PageGuide.jsx';
-import ShareRecordPanel from '../components/ShareRecordPanel.jsx';
-import ModuleQuickProcedure from '../components/ModuleQuickProcedure.jsx';
 import Pagination from '../components/Pagination.jsx';
-import QuizEditorModal from '../components/trainingQuiz/QuizEditorModal.jsx';
-import SendQuizModal from '../components/trainingQuiz/SendQuizModal.jsx';
 import InstructorSignatureField from '../components/trainingQuiz/InstructorSignatureField.jsx';
-import QuizHistoryModal from '../components/trainingQuiz/QuizHistoryModal.jsx';
-import QuizDownloadButtons from '../components/trainingQuiz/QuizDownloadButtons.jsx';import { describeAttemptsSummary, summarizeAttempts } from '../lib/quizAttempts.js';
+import { describeAttemptsSummary, summarizeAttempts } from '../lib/quizAttempts.js';
 import { summarizeTrainingQualification } from '../lib/auditorQualification.js';
 
 const CATEGORIES_BASE_URL = '/module-categories';
 const TRAINING_RESOURCE_TYPE = 'training';
+export { CATEGORIES_BASE_URL as TRAINING_CATEGORIES_BASE_URL, TRAINING_RESOURCE_TYPE };
 
-function formatDate(dateStr) {
+export function formatDate(dateStr) {
   if (!dateStr) return '—';
   return new Date(dateStr).toLocaleDateString('fr-FR');
 }
@@ -108,7 +97,7 @@ function selectValueToEffectiveness(value) {
 // réalisations créées avant restent à null, groupe "sans session" toujours affiché en dernier,
 // jamais masqué, puisque c'est justement ce qu'il reste à organiser). Trié par date
 // décroissante, comme l'était déjà la liste plate.
-function groupRecordsBySession(records) {
+export function groupRecordsBySession(records) {
   const bySessionId = new Map();
   const orphans = [];
   for (const record of records) {
@@ -132,12 +121,11 @@ function groupRecordsBySession(records) {
 }
 
 // next_due_date est calculé et stocké côté serveur à chaque réalisation (voir POST
-// /:id/records, addMonths(completed_at, frequency_months)) — même champ que celui utilisé par
-// la Matrice des compétences, pour ne jamais afficher une notion de "retard" différente de la
-// sienne sur cette page.
-function countOverdueRecords(training, today) {
-  return training.records.filter((record) => record.next_due_date && record.next_due_date < today).length;
-}
+// /:id/records, addMonths(completed_at, frequency_months)) — même champ que la Matrice des
+// compétences. Le retard est compté PAR PERSONNE sur sa dernière réalisation uniquement (voir
+// trainingStatus.js#countOverduePeople) : une réalisation d'une ancienne session remplacée par
+// un renouvellement n'est plus "en retard", exactement comme la matrice, le dashboard et le
+// planning côté serveur.
 
 function StatCard({ label, value, accent }) {
   return (
@@ -536,7 +524,7 @@ function NewTrainingModal({ users, employees, onClose, onCreated }) {
   );
 }
 
-function EditTrainingModal({ training, users, employees, onClose, onUpdated, onSignatureChanged }) {
+export function EditTrainingModal({ training, users, employees, onClose, onUpdated, onSignatureChanged }) {
   const [form, setForm] = useState({
     title: training.title,
     type: training.type || '',
@@ -757,7 +745,7 @@ function EditTrainingModal({ training, users, employees, onClose, onUpdated, onS
 
 // Statut du dernier lien de QCM envoyé pour une réalisation : réussi/non réussi avec la note, en
 // attente (avec l'échéance), ou expiré sans avoir été passé.
-function QuizAttemptBadge({ attempt, attempts = [] }) {
+export function QuizAttemptBadge({ attempt, attempts = [] }) {
   if (!attempt) return null;
   let label;
   let className;
@@ -787,7 +775,7 @@ function QuizAttemptBadge({ attempt, attempts = [] }) {
 
 // Bandeau d'une formation qui qualifie les auditeurs internes : bilan des personnes formées et lien
 // vers la page Audits (là où la qualification est utilisée pour choisir un auditeur).
-function AuditorTrainingBadge({ training }) {
+export function AuditorTrainingBadge({ training }) {
   const { qualified, expired, failed } = summarizeTrainingQualification(training);
   const parts = [];
   if (qualified) parts.push(`${qualified} qualifié${qualified > 1 ? 's' : ''}`);
@@ -807,7 +795,7 @@ function AuditorTrainingBadge({ training }) {
   );
 }
 
-function personName(record) {
+export function personName(record) {
   return record.user?.full_name || record.employee?.full_name || 'Personne inconnue';
 }
 
@@ -816,7 +804,7 @@ function personName(record) {
 // id de session (uuid).
 const NEW_SESSION_VALUE = '__new__';
 
-function EditRecordModal({ training, record, onClose, onUpdated }) {
+export function EditRecordModal({ training, record, onClose, onUpdated }) {
   const [completedAt, setCompletedAt] = useState(record.completed_at);
   const [evaluationResult, setEvaluationResult] = useState(effectivenessToSelectValue(record.evaluation_result));
   const [evaluationNotes, setEvaluationNotes] = useState(record.evaluation_notes || '');
@@ -967,8 +955,10 @@ function EditRecordModal({ training, record, onClose, onUpdated }) {
   );
 }
 
-function RecordModal({ training, users, employees, onClose, onRecorded }) {
-  const [selected, setSelected] = useState(new Set());
+export function RecordModal({ training, users, employees, initialSelected, onClose, onRecorded }) {
+  // initialSelected (clés personKey 'user:<id>'/'employee:<id>') : pré-coche les personnes à
+  // renouveler quand le modal est ouvert depuis le suivi des renouvellements (TrainingDetail).
+  const [selected, setSelected] = useState(() => new Set(initialSelected || []));
   const [completedAt, setCompletedAt] = useState(new Date().toISOString().slice(0, 10));
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -1109,7 +1099,7 @@ function RecordModal({ training, users, employees, onClose, onRecorded }) {
   );
 }
 
-function AttendanceSheetModal({ training, users, employees, onClose }) {
+export function AttendanceSheetModal({ training, users, employees, onClose }) {
   const [selected, setSelected] = useState(new Set());
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [error, setError] = useState('');
@@ -1295,7 +1285,145 @@ function ExcludePersonModal({ users, employees, onClose, onExcluded }) {
       </div>
     </div>
   );
+}// Ligne compacte de la liste des formations : toute la ligne est un lien vers la page dédiée
+// (/trainings/:id), même principe que Kpis.jsx#KpiListRow. Le détail (sessions, réalisations,
+// QCM, suivi des renouvellements) ne vit plus que sur cette page dédiée — la liste reste
+// légère et lisible même avec des dizaines de formations.
+function TrainingListRow({
+  training,
+  overdueCount,
+  canManage,
+  isSelected,
+  onToggleSelect,
+  isMenuOpen,
+  onToggleMenu,
+  onEdit,
+  onMove,
+  onDelete,
+}) {
+  const lastRecord = training.records.reduce(
+    (latest, record) => (!latest || record.completed_at > latest.completed_at ? record : latest),
+    null
+  );
+  const sessionCount = new Set(training.records.filter((record) => record.session).map((record) => record.session.id)).size;
+
+  function closeMenuThen(action) {
+    onToggleMenu(null);
+    action(training);
+  }
+
+  return (
+    <li
+      className={`relative flex items-center gap-2 rounded-lg border bg-white px-3 py-2.5 shadow-sm transition-colors focus-within:border-primary/50 hover:border-primary/50 hover:shadow sm:gap-3 ${
+        overdueCount > 0 ? 'border-red-300' : 'border-slate-200'
+      }`}
+    >
+      {canManage && (
+        <input
+          type="checkbox"
+          checked={isSelected}
+          onChange={onToggleSelect}
+          aria-label={`Sélectionner la formation ${training.title}`}
+          className="h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary"
+        />
+      )}
+      <Link
+        to={`/trainings/${training.id}`}
+        aria-label={`Ouvrir la page de la formation ${training.title}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium text-slate-900">{training.title}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            {training.type && (
+              <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-500">{training.type}</span>
+            )}
+            <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-500">
+              {training.frequency_months ? `Recyclage ${training.frequency_months} mois` : 'Ponctuelle'}
+            </span>
+            {training.qualifies_internal_auditor && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
+                <BadgeCheck size={11} aria-hidden="true" />
+                Auditeurs internes
+              </span>
+            )}
+            {overdueCount > 0 && (
+              <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 font-medium text-red-700">
+                {overdueCount} personne{overdueCount > 1 ? 's' : ''} en retard de recyclage
+              </span>
+            )}
+            {training.records.length === 0 && (
+              <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-700">
+                Aucune réalisation
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="hidden shrink-0 text-right sm:block">
+          <p className="text-sm font-semibold text-slate-900">
+            {sessionCount} session{sessionCount > 1 ? 's' : ''} · {training.records.length} réalisation
+            {training.records.length > 1 ? 's' : ''}
+          </p>
+          {lastRecord && <p className="text-xs text-slate-400">Dernière : {formatDate(lastRecord.completed_at)}</p>}
+        </div>
+        <ChevronRight size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
+      </Link>
+      {canManage && (
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => onToggleMenu(isMenuOpen ? null : training.id)}
+            aria-label={`Actions pour la formation ${training.title}`}
+            aria-expanded={isMenuOpen}
+            aria-haspopup="menu"
+            className="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <MoreVertical size={17} aria-hidden="true" />
+          </button>
+          {isMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => onToggleMenu(null)} />
+              <div
+                role="menu"
+                aria-label={`Actions pour ${training.title}`}
+                className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-lg"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuThen(onEdit)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  <Pencil size={14} aria-hidden="true" />
+                  Modifier
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuThen(onMove)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  <FolderInput size={14} aria-hidden="true" />
+                  Déplacer
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuThen(onDelete)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  Supprimer
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  );
 }
+
 export default function Trainings() {
   const currentUser = useCurrentUser();
   const tenant = useTenant();
@@ -1314,22 +1442,12 @@ export default function Trainings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
-  const [recordingTraining, setRecordingTraining] = useState(null);
-  const [attendanceSheetTraining, setAttendanceSheetTraining] = useState(null);
   const [editingTraining, setEditingTraining] = useState(null);
-  const [editingRecord, setEditingRecord] = useState(null);
-  const [expandedId, setExpandedId] = useState(null);
-  // QCM : éditeur ouvert sur une formation, envoi de liens pour un groupe (session) de réalisations,
-  // passages déjà envoyés/terminés par formation (chargés à l'ouverture de la carte, admin/manager).
-  const [quizEditorTraining, setQuizEditorTraining] = useState(null);
-  const [sendQuizTarget, setSendQuizTarget] = useState(null);
-  const [attemptsByTraining, setAttemptsByTraining] = useState({});
-  const [quizDownloading, setQuizDownloading] = useState(null); // { id, format } de l'export de QCM en cours
-  const [quizHistoryTarget, setQuizHistoryTarget] = useState(null); // { training, record, sessionLabel }
-  // Lien profond ?training=<id> (depuis la page Audits) : ouvre le dossier de la formation, déplie sa carte et la met en évidence.
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [openMenuId, setOpenMenuId] = useState(null);
+  // Ancien lien profond ?training=<id> (depuis la page Audits) : chaque formation a désormais
+  // sa page dédiée — on y redirige au lieu de déplier une carte dans la liste.
+  const [searchParams] = useSearchParams();
   const focusTrainingId = searchParams.get('training');
-  const [highlightId, setHighlightId] = useState(null);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingXlsx, setExportingXlsx] = useState(false);
   const [exportingWord, setExportingWord] = useState(false);
@@ -1337,7 +1455,6 @@ export default function Trainings() {
   const [driveSuccess, setDriveSuccess] = useState('');
   const [exportPdfError, setExportPdfError] = useState('');
   const [isExcludeModalOpen, setIsExcludeModalOpen] = useState(false);
-  const [certificateDownloadingId, setCertificateDownloadingId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [isBulkMoveModalOpen, setIsBulkMoveModalOpen] = useState(false);
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
@@ -1358,8 +1475,7 @@ export default function Trainings() {
   }
 
   // PATCH /trainings/:id renvoie la ligne brute (pas de jointure records/category, voir
-  // trainings.js) — on fusionne dans l'item existant pour garder ses réalisations déjà chargées
-  // (la carte n'affiche plus de badge de dossier, seulement le bouton "Déplacer").
+  // trainings.js) — on fusionne dans l'item existant pour garder ses réalisations déjà chargées.
   async function handleMoveTraining(folderId) {
     const training = movingTraining;
     setMovingTraining(null);
@@ -1402,7 +1518,7 @@ export default function Trainings() {
       ]);
       setTrainings(trainingsRes.data);
       // GET /employees renvoie aussi les inactifs (utile à la page de gestion du personnel) —
-      // ce sélecteur d'enregistrement de réalisation ne doit proposer que les actifs.
+      // cette page ne doit considérer que les actifs.
       setEmployees(employeesRes.data.filter((employee) => employee.is_active));
     } catch {
       setError('Impossible de charger les formations.');
@@ -1415,59 +1531,9 @@ export default function Trainings() {
     loadData();
   }, []);
 
-  useEffect(() => {
-    if (!focusTrainingId || loading) return undefined;
-    const target = trainings.find((item) => item.id === focusTrainingId);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('training');
-        if (target) {
-          if (target.category_id) next.set('folder', target.category_id);
-          else next.delete('folder');
-        }
-        return next;
-      },
-      { replace: true }
-    );
-    if (!target) return undefined;
-    setExpandedId(target.id);
-    setHighlightId(target.id);
-    if (canManage && target.quiz) loadQuizAttempts(target.id);
-    // La carte n'existe dans la page qu'une fois le dossier ouvert et sa liste affichée : on réessaie
-    // quelques instants avant d'abandonner le défilement.
-    let attempts = 0;
-    const scrollTimer = setInterval(() => {
-      attempts += 1;
-      const card = document.getElementById(`training-${target.id}`);
-      if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        clearInterval(scrollTimer);
-      } else if (attempts >= 20) {
-        clearInterval(scrollTimer);
-      }
-    }, 200);
-    setTimeout(() => setHighlightId(null), 4500);
-    // Pas de nettoyage des minuteurs ici : retirer ?training= de l'adresse (ci-dessus) relance cet
-    // effet, et son nettoyage annulerait aussitôt le défilement avant qu'il n'ait eu lieu.
-    return undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusTrainingId, loading]);
-
   function handleTrainingCreated(newTraining) {
     setTrainings((prev) => [...prev, { ...newTraining, records: [] }]);
     setIsNewModalOpen(false);
-  }
-
-  // Ne ferme plus le modal lui-même (voir RecordModal) : après un enregistrement partiel, il
-  // reste ouvert le temps d'afficher qui a été ignoré comme doublon, puis se ferme via son
-  // propre bouton "Fermer" (onClose={() => setRecordingTraining(null)}, déjà câblé plus bas).
-  function handleRecordCreated(records) {
-    setTrainings((prev) =>
-      prev.map((training) =>
-        training.id === recordingTraining.id ? { ...training, records: [...training.records, ...records] } : training
-      )
-    );
   }
 
   function handleExcluded(kind, updatedPerson) {
@@ -1497,73 +1563,6 @@ export default function Trainings() {
     }
   }
 
-  async function handleDownloadCertificate(training, record) {
-    setCertificateDownloadingId(record.id);
-    try {
-      await getPdfDownload(
-        `/trainings/${training.id}/records/${record.id}/certificate/pdf`,
-        `certificat-${training.title.toLowerCase().replace(/\s+/g, '-')}-${personName(record).toLowerCase().replace(/\s+/g, '-')}.pdf`
-      );
-    } catch {
-      setError('Impossible de générer le certificat.');
-    } finally {
-      setCertificateDownloadingId(null);
-    }
-  }
-
-  async function loadQuizAttempts(trainingId) {
-    try {
-      const { data } = await api.get(`/trainings/${trainingId}/quiz/attempts`);
-      setAttemptsByTraining((prev) => ({ ...prev, [trainingId]: data }));
-    } catch {
-      // Les badges de QCM sont un complément : un échec ne doit pas bloquer la carte.
-    }
-  }
-
-  // Relit les réalisations de cette formation : une personne peut avoir passé son QCM depuis
-  // l'ouverture de la page (la réalisation passe alors à réussie/non réussie côté serveur).
-  async function refreshTrainingRecords(trainingId) {
-    try {
-      const { data } = await api.get('/trainings');
-      const fresh = data.find((item) => item.id === trainingId);
-      if (fresh) setTrainings((prev) => prev.map((item) => (item.id === trainingId ? { ...item, records: fresh.records } : item)));
-    } catch {
-      // Simple rafraîchissement : les données déjà affichées restent valables.
-    }
-  }
-
-  function handleToggleExpand(training) {
-    const opening = expandedId !== training.id;
-    setExpandedId(opening ? training.id : null);
-    // À chaque ouverture (pas seulement la première) : les résultats arrivent sans action de
-    // l'administrateur, il ne doit pas lire un état périmé.
-    if (opening && canManage && training.quiz) {
-      loadQuizAttempts(training.id);
-      refreshTrainingRecords(training.id);
-    }
-  }
-
-  async function handleDownloadQuiz(training, attempt, record, format) {
-    setQuizDownloading({ id: attempt.id, format });
-    const baseName = `qcm-${training.title.toLowerCase().replace(/\s+/g, '-')}-${personName(record).toLowerCase().replace(/\s+/g, '-')}`;
-    try {
-      if (format === 'pdf') {
-        await getPdfDownload(`/trainings/${training.id}/quiz/attempts/${attempt.id}/pdf`, `${baseName}.pdf`);
-      } else {
-        await getWordDownload(`/trainings/${training.id}/quiz/attempts/${attempt.id}/word`, `${baseName}.docx`);
-      }
-    } catch {
-      setError(`Impossible de générer l'export ${format === 'pdf' ? 'PDF' : 'Word'} du QCM.`);
-    } finally {
-      setQuizDownloading(null);
-    }
-  }
-
-  function handleQuizSaved(training, quizInfo) {
-    setTrainings((prev) => prev.map((item) => (item.id === training.id ? { ...item, quiz: quizInfo } : item)));
-    setQuizEditorTraining(null);
-  }
-
   function handleTrainingUpdated(updated) {
     setTrainings((prev) =>
       prev.map((training) => (training.id === updated.id ? { ...training, ...updated } : training))
@@ -1584,33 +1583,6 @@ export default function Trainings() {
       setTrainings((prev) => prev.filter((item) => item.id !== training.id));
     } catch (err) {
       setError(err.response?.data?.error || 'Impossible de supprimer cette formation.');
-    }
-  }
-
-  function handleRecordUpdated(training, updated) {
-    setTrainings((prev) =>
-      prev.map((item) =>
-        item.id === training.id
-          ? { ...item, records: item.records.map((record) => (record.id === updated.id ? updated : record)) }
-          : item
-      )
-    );
-    setEditingRecord(null);
-  }
-
-  async function handleDeleteRecord(training, record) {
-    if (!window.confirm(`Supprimer la réalisation de ${personName(record)} du ${formatDate(record.completed_at)} ?`))
-      return;
-
-    try {
-      await api.delete(`/trainings/${training.id}/records/${record.id}`);
-      setTrainings((prev) =>
-        prev.map((item) =>
-          item.id === training.id ? { ...item, records: item.records.filter((r) => r.id !== record.id) } : item
-        )
-      );
-    } catch (err) {
-      setError(err.response?.data?.error || 'Impossible de supprimer cette réalisation.');
     }
   }
 
@@ -1722,7 +1694,25 @@ export default function Trainings() {
 
   const today = new Date().toISOString().slice(0, 10);
   const dormantCount = trainings.filter((training) => training.records.length === 0).length;
-  const overdueRecordsCount = trainings.reduce((sum, training) => sum + countOverdueRecords(training, today), 0);
+
+  // Personnes exclues du suivi (training_exempt) : jamais comptées en retard — même règle que
+  // la matrice des compétences côté serveur. Clés au format routes/trainings.js#personKey.
+  const exemptKeys = useMemo(
+    () =>
+      new Set([
+        ...users.filter((user) => user.training_exempt).map((user) => `u:${user.id}`),
+        ...employees.filter((employee) => employee.training_exempt).map((employee) => `e:${employee.id}`),
+      ]),
+    [users, employees]
+  );
+
+  // Retards PAR PERSONNE sur la dernière réalisation uniquement (voir trainingStatus.js) : une
+  // réalisation d'une ancienne session déjà renouvelée ne compte plus comme en retard.
+  const overdueByTraining = useMemo(
+    () => new Map(trainings.map((training) => [training.id, countOverduePeople(training.records, today, exemptKeys)])),
+    [trainings, today, exemptKeys]
+  );
+  const overduePeopleCount = [...overdueByTraining.values()].reduce((sum, count) => sum + count, 0);
 
   const filteredTrainings = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -1753,6 +1743,11 @@ export default function Trainings() {
   useEffect(() => { if (trainingPage > trainingTotalPages) setTrainingPage(trainingTotalPages); }, [trainingPage, trainingTotalPages]);
 
   const excludedPeople = combinePeople(users, employees).filter((p) => p.training_exempt);
+
+  // Ancien lien profond ?training=<id> (pages Audits) : redirige vers la page dédiée.
+  if (focusTrainingId) {
+    return <Navigate to={`/trainings/${focusTrainingId}`} replace />;
+  }
 
   return (
     <div>
@@ -1788,7 +1783,6 @@ export default function Trainings() {
         </div>
       </div>
       <PageGuide id="trainings" />
-      <ModuleQuickProcedure id="trainings" />
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Formations" value={trainings.length} accent="text-slate-900" />
@@ -1800,8 +1794,8 @@ export default function Trainings() {
         />
         <StatCard
           label="Personnes en retard de recyclage"
-          value={overdueRecordsCount}
-          accent={overdueRecordsCount > 0 ? 'text-red-700' : 'text-slate-900'}
+          value={overduePeopleCount}
+          accent={overduePeopleCount > 0 ? 'text-red-700' : 'text-slate-900'}
         />
       </div>
 
@@ -1874,7 +1868,6 @@ export default function Trainings() {
               onClick={() => setIsExcludeModalOpen(true)}
               className="flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              <Plus size={14} />
               Exclure
             </button>
           </div>
@@ -1917,9 +1910,9 @@ export default function Trainings() {
       )}
 
       {loading || foldersLoading ? (
-        <div className="mt-4 flex w-full flex-col gap-4">
-          {[0, 1, 2].map((key) => (
-            <div key={key} className="h-40 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        <div className="mt-4 flex w-full flex-col gap-2">
+          {[0, 1, 2, 3, 4].map((key) => (
+            <div key={key} className="h-16 animate-pulse rounded-lg border border-slate-200 bg-white" />
           ))}
         </div>
       ) : (
@@ -1953,280 +1946,24 @@ export default function Trainings() {
           ) : (
             <>
               <Pagination page={trainingPage} totalPages={trainingTotalPages} onPageChange={setTrainingPage} />
-              <div className="mt-4 flex flex-col gap-4">
-              {pagedTrainings.map((training) => {
-                  const isExpanded = expandedId === training.id;
-                  const overdueCount = countOverdueRecords(training, today);
-                  const sessionGroups = groupRecordsBySession(training.records);
-                  const sessionCount = sessionGroups.filter((group) => group.sessionId !== null).length;
-                  // Passage de QCM le plus récent par réalisation (l'API les renvoie du plus récent au plus ancien).
-                  const latestAttemptByRecord = new Map();
-                  // Tous les passages de chaque réalisation (session) : nombre d'essais, échecs, réussites.
-                  const attemptsByRecord = new Map();
-                  for (const attempt of attemptsByTraining[training.id] || []) {
-                    if (!latestAttemptByRecord.has(attempt.record_id)) latestAttemptByRecord.set(attempt.record_id, attempt);
-                    attemptsByRecord.set(attempt.record_id, [...(attemptsByRecord.get(attempt.record_id) || []), attempt]);
-                  }
-
-                  return (
-                    <div
-                      key={training.id}
-                      id={`training-${training.id}`}
-                      onClick={(event) => {
-                        if (training.records.length === 0 || event.target.closest('button, input, a, select, textarea, [role="button"]')) return;
-                        handleToggleExpand(training);
-                      }}
-                      className={`flex flex-col bg-white p-3 transition-shadow sm:p-4 ${
-                        isExpanded ? 'border-y border-slate-200' : 'rounded-lg border shadow-sm'
-                      } ${
-                        overdueCount > 0 ? 'border-red-300' : 'border-slate-200'
-                      } ${highlightId === training.id ? 'ring-2 ring-primary' : ''} ${training.records.length > 0 ? 'cursor-pointer hover:shadow-md' : ''}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2">
-                          {canManage && (
-                            <input
-                              type="checkbox"
-                              checked={selectedIds.includes(training.id)}
-                              onChange={() => toggleSelect(training.id)}
-                              className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary"
-                            />
-                          )}
-                          <p className="min-w-0 break-words font-medium text-slate-900">{training.title}</p>
-                        </div>
-                        {canManage && (
-                          <div className="flex shrink-0 gap-1">
-                            <ShareRecordPanel resourceType="training" resourceId={training.id} compact />
-                            <button
-                              type="button"
-                              onClick={() => setEditingTraining(training)}
-                              aria-label="Modifier la formation"
-                              className="p-1 text-slate-400 hover:text-primary"
-                            >
-                              <Pencil size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteTraining(training)}
-                              aria-label="Supprimer la formation"
-                              className="p-1 text-slate-400 hover:text-red-600"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                        {training.type && <span className="rounded-full bg-slate-100 px-2 py-0.5">{training.type}</span>}
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5">
-                          {training.frequency_months ? `Recyclage ${training.frequency_months} mois` : 'Ponctuelle'}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5">{training.records.length} réalisation{training.records.length > 1 ? 's' : ''}</span>
-                      </div>
-                      {training.qualifies_internal_auditor && <AuditorTrainingBadge training={training} />}
-
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        {overdueCount > 0 && (
-                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700">
-                            {overdueCount} en retard de recyclage
-                          </span>
-                        )}
-                        {overdueCount === 0 && training.records.length === 0 && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                            Aucune réalisation
-                          </span>
-                        )}
-                        {canManage && (
-                          <button
-                            type="button"
-                            onClick={() => setMovingTraining(training)}
-                            className="flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                          >
-                            <FolderInput size={12} />
-                            Déplacer
-                          </button>
-                        )}
-                      </div>
-
-                      {isExpanded && (
-                        <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
-                          {(training.duration || training.instructor || training.location) && <p className="text-xs text-slate-500">{[training.duration, training.instructor, training.location].filter(Boolean).join(' · ')}</p>}
-                          {training.description && <p className="text-xs leading-5 text-slate-500">{training.description}</p>}
-                        </div>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => handleToggleExpand(training)}
-                        disabled={training.records.length === 0}
-                        className="mt-1 flex items-center gap-1 text-sm text-slate-600 hover:text-primary disabled:cursor-default disabled:hover:text-slate-600"
-                      >
-                        {sessionCount} session{sessionCount > 1 ? 's' : ''} · {training.records.length} réalisation
-                        {training.records.length > 1 ? 's' : ''}
-                        {training.records.length > 0 && (isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
-                      </button>
-                      {!isExpanded && training.records.length > 0 && (
-                        <p className="mt-1 text-xs text-slate-400">
-                          Dernière : {formatDate(training.records[training.records.length - 1]?.completed_at)}
-                        </p>
-                      )}
-
-                      {isExpanded && (
-                        <div className="mt-2 space-y-3 border-t border-slate-100 pt-2">
-                          {sessionGroups.map((group) => (
-                            <div key={group.sessionId || 'none'} className="rounded-lg border border-slate-300 bg-slate-50/60 p-2.5 sm:p-3">
-                              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-400 pb-2">
-                                <p className={`text-xs font-medium ${group.sessionId === null ? 'text-amber-600' : 'text-slate-500'}`}>
-                                  {group.sessionId === null ? 'Sans session' : `Session du ${formatDate(group.sessionDate)}`}
-                                  {' — '}
-                                  {group.records.length} réalisation{group.records.length > 1 ? 's' : ''}
-                                </p>
-                                <span className="text-[11px] text-slate-500">Date : plus récente en premier</span>
-                                {canManage && training.quiz && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setSendQuizTarget({
-                                        training,
-                                        records: group.records,
-                                        sessionLabel: group.sessionId === null ? 'Sans session' : `Session du ${formatDate(group.sessionDate)}`,
-                                      })
-                                    }
-                                    className="flex items-center gap-1.5 rounded-md border border-primary/40 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary-50"
-                                  >
-                                    <Send size={12} />
-                                    Envoyer le QCM
-                                  </button>
-                                )}
-                              </div>
-                              <div className="overflow-x-auto rounded-md border border-slate-200">
-                                <table className="min-w-full text-left text-xs">
-                                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
-                                    <tr><th className="px-3 py-2">Personne</th><th className="px-3 py-2">Réalisation</th><th className="px-3 py-2">Évaluation / QCM</th><th className="px-3 py-2 text-right">Actions</th></tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-slate-100 bg-white">
-                                {group.records.map((record) => (
-                                  <tr key={record.id}>
-                                    <td className="px-3 py-2 text-slate-700">
-                                      {personName(record)}
-                                      {record.employee_id && (
-                                        <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                                          Sans compte
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="whitespace-nowrap px-3 py-2 text-slate-600">{formatDate(record.completed_at)}</td>
-                                    <td className="px-3 py-2">
-                                      {record.evaluation_result !== null && (
-                                        <span
-                                          className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-medium ${CAPA_EFFECTIVENESS_STYLES[record.evaluation_result]}`}
-                                        >
-                                          {CAPA_EFFECTIVENESS_LABELS[record.evaluation_result]}
-                                        </span>
-                                      )}
-                                      {canManage && <QuizAttemptBadge attempt={latestAttemptByRecord.get(record.id)} attempts={attemptsByRecord.get(record.id) || []} />}
-                                    </td>
-                                    <td className="px-3 py-2"><div className="flex max-w-full flex-wrap items-center justify-end gap-2">
-                                      {canManage && (attemptsByRecord.get(record.id) || []).length > 0 && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setQuizHistoryTarget({
-                                              training,
-                                              record,
-                                              sessionLabel: group.sessionId === null ? 'Sans session' : `Session du ${formatDate(group.sessionDate)}`,
-                                            })
-                                          }
-                                          className="flex items-center gap-1.5 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                                        >
-                                          <History size={13} />
-                                          Essais ({summarizeAttempts(attemptsByRecord.get(record.id)).total})
-                                        </button>
-                                      )}
-                                      {canManage && latestAttemptByRecord.get(record.id)?.completed_at && (
-                                        <QuizDownloadButtons
-                                          attempt={latestAttemptByRecord.get(record.id)}
-                                          downloading={quizDownloading}
-                                          onDownload={(attempt, format) => handleDownloadQuiz(training, attempt, record, format)}
-                                        />
-                                      )}
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDownloadCertificate(training, record)}
-                                        disabled={certificateDownloadingId === record.id}
-                                        className="flex items-center gap-1.5 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-                                      >
-                                        {certificateDownloadingId === record.id ? (
-                                          <Loader2 size={13} className="animate-spin" />
-                                        ) : (
-                                          <Award size={13} />
-                                        )}
-                                        Certificat
-                                      </button>
-                                      {canManage && (
-                                        <>
-                                          <button
-                                            type="button"
-                                            onClick={() => setEditingRecord({ training, record })}
-                                            aria-label="Modifier la réalisation"
-                                            className="p-1 text-slate-400 hover:text-primary"
-                                          >
-                                            <Pencil size={14} />
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleDeleteRecord(training, record)}
-                                            aria-label="Supprimer la réalisation"
-                                            className="p-1 text-slate-400 hover:text-red-600"
-                                          >
-                                            <Trash2 size={14} />
-                                          </button>
-                                        </>
-                                      )}
-                                    </div></td>
-                                  </tr>
-                                ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                        <button
-                          type="button"
-                          onClick={() => setRecordingTraining(training)}
-                          className="flex flex-1 items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <UserCheck size={16} />
-                          Enregistrer
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setAttendanceSheetTraining(training)}
-                          className="flex flex-1 items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <FileSignature size={16} />
-                          Fiche de participation
-                        </button>
-                        {canManage && (
-                          <button
-                            type="button"
-                            onClick={() => setQuizEditorTraining(training)}
-                            className="flex flex-1 items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            <ClipboardList size={16} />
-                            {training.quiz ? `QCM (${training.quiz.question_count})` : 'Créer le QCM'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-              })}
+              <ul className="mt-4 flex w-full list-none flex-col gap-2 p-0" aria-label="Liste des formations">
+                {pagedTrainings.map((training) => (
+                  <TrainingListRow
+                    key={training.id}
+                    training={training}
+                    overdueCount={overdueByTraining.get(training.id) || 0}
+                    canManage={canManage}
+                    isSelected={selectedIds.includes(training.id)}
+                    onToggleSelect={() => toggleSelect(training.id)}
+                    isMenuOpen={openMenuId === training.id}
+                    onToggleMenu={setOpenMenuId}
+                    onEdit={setEditingTraining}
+                    onMove={setMovingTraining}
+                    onDelete={handleDeleteTraining}
+                  />
+                ))}
+              </ul>
               <Pagination page={trainingPage} totalPages={trainingTotalPages} onPageChange={setTrainingPage} />
-              </div>
             </>
           )}
         </div>
@@ -2238,57 +1975,6 @@ export default function Trainings() {
           employees={employees}
           onClose={() => setIsNewModalOpen(false)}
           onCreated={handleTrainingCreated}
-        />
-      )}
-
-      {recordingTraining && (
-        <RecordModal
-          training={recordingTraining}
-          users={users}
-          employees={employees}
-          onClose={() => setRecordingTraining(null)}
-          onRecorded={handleRecordCreated}
-        />
-      )}
-
-      {quizEditorTraining && (
-        <QuizEditorModal
-          training={quizEditorTraining}
-          onClose={() => setQuizEditorTraining(null)}
-          onSaved={(quizInfo) => handleQuizSaved(quizEditorTraining, quizInfo)}
-        />
-      )}
-
-      {sendQuizTarget && (
-        <SendQuizModal
-          training={sendQuizTarget.training}
-          sessionLabel={sendQuizTarget.sessionLabel}
-          records={sendQuizTarget.records}
-          employees={employees}
-          hasSummary={Boolean(sendQuizTarget.training.summary)}
-          onClose={() => setSendQuizTarget(null)}
-          onSent={() => loadQuizAttempts(sendQuizTarget.training.id)}
-        />
-      )}
-
-      {quizHistoryTarget && (
-        <QuizHistoryModal
-          training={quizHistoryTarget.training}
-          personLabel={personName(quizHistoryTarget.record)}
-          sessionLabel={quizHistoryTarget.sessionLabel}
-          attempts={(attemptsByTraining[quizHistoryTarget.training.id] || []).filter((attempt) => attempt.record_id === quizHistoryTarget.record.id)}
-          downloading={quizDownloading}
-          onDownload={(attempt, format) => handleDownloadQuiz(quizHistoryTarget.training, attempt, quizHistoryTarget.record, format)}
-          onClose={() => setQuizHistoryTarget(null)}
-        />
-      )}
-
-      {attendanceSheetTraining && (
-        <AttendanceSheetModal
-          training={attendanceSheetTraining}
-          users={users}
-          employees={employees}
-          onClose={() => setAttendanceSheetTraining(null)}
         />
       )}
 
@@ -2311,15 +1997,6 @@ export default function Trainings() {
           onSignatureChanged={(hasSignature) =>
             setTrainings((prev) => prev.map((item) => (item.id === editingTraining.id ? { ...item, has_instructor_signature: hasSignature } : item)))
           }
-        />
-      )}
-
-      {editingRecord && (
-        <EditRecordModal
-          training={editingRecord.training}
-          record={editingRecord.record}
-          onClose={() => setEditingRecord(null)}
-          onUpdated={(updated) => handleRecordUpdated(editingRecord.training, updated)}
         />
       )}
 

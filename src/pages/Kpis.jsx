@@ -84,10 +84,13 @@ import ShareRecordPanel from '../components/ShareRecordPanel.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { evidenceColumnLabel, evidenceValueLabel } from '../lib/moduleKpiEvidence.js';
 import AuditReading from '../components/moduleKpis/AuditReading.jsx';
+import Sparkline from '../components/moduleKpis/Sparkline.jsx';
 
 const LINE_COLOR = '#1F3864';
 const GRID_COLOR = '#e2e8f0';
 const MUTED_COLOR = '#94a3b8';
+// Trait plein violet pour la ligne d'objectif : distinct des couleurs de statut et des séries.
+const TARGET_COLOR = '#7C3AED';
 // Ordre catégoriel fixe (jamais recyclé par index) pour distinguer plusieurs séries sur un
 // même graphique — la 1ère couleur reste LINE_COLOR pour ne rien changer au cas mono-série.
 const SERIES_COLORS = ['#1F3864', '#E69F00', '#009E73', '#CC79A7', '#0072B2', '#D55E00'];
@@ -114,7 +117,6 @@ const COMMON_KPI_UNITS = [
   'risques',
   'fournisseurs',
   'documents',
-  'procédures',
   'actions',
   '/5',
   'points',
@@ -164,6 +166,28 @@ function getKpiOverviewStatus(kpi) {
       ? Number((recentRecords.reduce((sum, record) => sum + record.value, 0) / recentRecords.length).toFixed(2))
       : null;
   return getKpiStatus(averageValue, kpi.target, kpi.target_direction || 'min');
+}
+
+// Résumé affiché sur une ligne de la liste (page /kpis) : statut global, moyenne récente,
+// mini-série pour la sparkline. La page dédiée (/kpis/:id) affiche le détail complet.
+function getKpiOverviewSummary(kpi) {
+  const configs = kpi.calculation_configs || [];
+  const records = [...(kpi.records || [])].sort((a, b) => (a.period_date < b.period_date ? -1 : 1));
+  const multiSeries = configs.length > 1;
+  const recentRecords = records.slice(-KPI_RECENT_WINDOW);
+  const average =
+    !multiSeries && recentRecords.length > 0
+      ? Number((recentRecords.reduce((sum, record) => sum + record.value, 0) / recentRecords.length).toFixed(2))
+      : null;
+  return {
+    status: getKpiOverviewStatus(kpi),
+    multiSeries,
+    seriesCount: configs.length,
+    average,
+    recordCount: records.length,
+    latestDate: records.length > 0 ? records[records.length - 1].period_date : null,
+    sparkSeries: multiSeries ? null : records.slice(-12).map((record) => ({ value: record.value })),
+  };
 }
 
 const FREQUENCY_LABELS = {
@@ -370,7 +394,7 @@ function sanitizeFilename(name) {
     .replace(/[^a-zA-Z0-9._-]+/g, '_');
 }
 
-function formatDate(dateStr) {
+export function formatDate(dateStr) {
   return new Date(dateStr).toLocaleDateString('fr-FR');
 }
 
@@ -393,12 +417,12 @@ function formatPeriodShort(dateStr, frequency) {
 }
 
 // <input type="month"> attend "yyyy-MM", <input type="date"> attend "yyyy-MM-dd".
-function toInputPeriodValue(periodDate, frequency) {
+export function toInputPeriodValue(periodDate, frequency) {
   return frequency === 'monthly' ? periodDate.slice(0, 7) : periodDate;
 }
 
 // L'API attend toujours une date complète — un mois saisi est ramené à son 1er jour.
-function fromInputPeriodValue(inputValue, frequency) {
+export function fromInputPeriodValue(inputValue, frequency) {
   return frequency === 'monthly' ? `${inputValue}-01` : inputValue;
 }
 
@@ -410,7 +434,7 @@ function fieldErrorsFromResponse(err) {
   return Object.fromEntries(details.map((detail) => [detail.path, detail.msg]));
 }
 
-function KpiFormModal({ kpi, folderId, categories, users, onClose, onSaved }) {
+export function KpiFormModal({ kpi, folderId, categories, users, onClose, onSaved }) {
   const isEditing = Boolean(kpi);
   const [form, setForm] = useState({
     name: kpi?.name || '',
@@ -643,7 +667,7 @@ function KpiFormModal({ kpi, folderId, categories, users, onClose, onSaved }) {
 
 // Sert à la fois la saisie d'une nouvelle valeur et la modification d'une valeur
 // existante (depuis l'historique, ou après un conflit de période en création).
-function RecordModal({ kpi, record, onClose, onSaved }) {
+export function RecordModal({ kpi, record, onClose, onSaved }) {
   const [activeRecord, setActiveRecord] = useState(record);
   const isEditing = Boolean(activeRecord);
   const inputType = kpi.frequency === 'monthly' ? 'month' : 'date';
@@ -890,7 +914,7 @@ function RecordModal({ kpi, record, onClose, onSaved }) {
   );
 }
 
-function BulkRecordModal({ kpi, onClose, onSaved }) {
+export function BulkRecordModal({ kpi, onClose, onSaved }) {
   const [rows, setRows] = useState([{ period: '', value: '', comment: '' }]);
   const [activeCell, setActiveCell] = useState({ row: 0, column: 0 });
   const [configId, setConfigId] = useState('');
@@ -1035,7 +1059,7 @@ function exportKpiHistoryXlsx(kpi, chartType) {
   );
 }
 
-function RecordHistoryTable({ kpi, canManage, onEditRecord, onDeleteRecord, chartType = 'line' }) {
+function RecordHistoryTable({ kpi, canManage, onEditRecord, onDeleteRecord, chartType = 'line', refreshKey = 0 }) {
   const [history, setHistory] = useState(null);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyError, setHistoryError] = useState('');
@@ -1050,7 +1074,9 @@ function RecordHistoryTable({ kpi, canManage, onEditRecord, onDeleteRecord, char
       .then(({ data }) => { if (!cancelled) setHistory(data); })
       .catch(() => { if (!cancelled) setHistoryError("Impossible de charger l'historique."); });
     return () => { cancelled = true; };
-  }, [kpi.id, historyPage]);
+    // refreshKey : la page dédiée (toujours table ouverte) le bump à chaque mutation de relevé
+    // pour re-synchroniser cette copie serveur — sinon la table resterait figée après saisie.
+  }, [kpi.id, historyPage, refreshKey]);
 
   async function handleExportXlsx() {
     setHistoryError('');
@@ -1845,7 +1871,7 @@ function ImportResultSummary({ data, unit, seriesLabel }) {
 
 // Assistant d'import générique en 3 étapes : dépôt du fichier, configuration (ou réemploi)
 // de la recette de calcul avec aperçu, puis application réelle et résumé.
-function ImportWizardModal({ kpi, canManage, onClose, onImported }) {
+export function ImportWizardModal({ kpi, canManage, onClose, onImported }) {
   const aiEnabled = useAiModule('kpis');
   const [step, setStep] = useState(1);
   const fileInputRef = useRef(null);
@@ -2590,7 +2616,7 @@ function ImportWizardModal({ kpi, canManage, onClose, onImported }) {
 // KPI pour créer/modifier/supprimer des séries sans devoir redéposer un fichier. Un KPI peut
 // porter plusieurs séries (ex : "Conforme" et "Non conforme"), chacune avec sa propre recette,
 // affichées ensemble sur le même graphique.
-function SeriesManagerModal({ kpi, canManage, onClose, onSaved }) {
+export function SeriesManagerModal({ kpi, canManage, onClose, onSaved }) {
   const [loading, setLoading] = useState(true);
   const [series, setSeries] = useState([]);
   const [editingId, setEditingId] = useState(null); // null = liste, 'new' = création, sinon id édité
@@ -2931,7 +2957,7 @@ function seriesSettingsSummary(kpi, config) {
 // série manuelle n'est qu'un label (calc_type fixé à 'manual' côté serveur), pas de recette de
 // calcul à construire — voir POST /kpis/:id/series et RecordModal, qui liste ces séries dans
 // son sélecteur dès qu'il y en a au moins une.
-function ManualSeriesManagerModal({ kpi, canManage, onClose, onSaved }) {
+export function ManualSeriesManagerModal({ kpi, canManage, onClose, onSaved }) {
   const [loading, setLoading] = useState(true);
   const [series, setSeries] = useState([]);
   const [editingId, setEditingId] = useState(null); // null = liste, 'new' = création, sinon id édité
@@ -3244,10 +3270,10 @@ function DistributionView({ kpi }) {
       )}
       <div className="h-48 lg:h-56 2xl:h-64">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
+          <BarChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={GRID_COLOR} vertical={false} />
             <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: MUTED_COLOR, fontSize: 11 }} />
-            <YAxis axisLine={false} tickLine={false} tick={{ fill: MUTED_COLOR, fontSize: 11 }} width={30} allowDecimals={false} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fill: MUTED_COLOR, fontSize: 11 }} width={44} allowDecimals={false} />
             <Tooltip
               formatter={(val) => [val, kpi.calculation_config?.group_by_column || 'Nombre de lignes']}
               contentStyle={{ fontSize: 12, borderRadius: 8, borderColor: '#e2e8f0' }}
@@ -3267,7 +3293,7 @@ function DistributionView({ kpi }) {
 // langage clair, puis les lignes brutes de kpi_raw_rows qui l'ont produit — colonnes
 // dynamiques (clés de row_data), paginées côté backend, export CSV complet (toutes les
 // pages, pas seulement celle affichée).
-function RecordProofModal({ kpi, record, onClose }) {
+export function RecordProofModal({ kpi, record, onClose }) {
   const currentUser = useCurrentUser();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -3437,7 +3463,7 @@ function SeriesDot({ cx, cy, payload, seriesLabel, color, clickable, onSelect })
 // Volontairement minimal (titre + priorité/échéance) : la cause racine et les actions se
 // rédigent ensuite sur la fiche CAPA elle-même, comme pour les autres flux "créer une CAPA
 // depuis X" de l'application.
-function CreateCapaFromKpiModal({ kpi, onClose, onCreated }) {
+export function CreateCapaFromKpiModal({ kpi, onClose, onCreated }) {
   const [title, setTitle] = useState(`KPI hors objectif — ${kpi.name}`);
   const [priority, setPriority] = useState('medium');
   const [dueDate, setDueDate] = useState('');
@@ -3536,11 +3562,10 @@ const MODULE_KPI_LABELS = {
   haccp_monitoring: 'HACCP',
   pdca: 'PDCA',
   management_review_action: 'Revues de direction',
-  procedure: 'Procédures',
   document_workflow: 'Documents',
 };
 
-function KpiCard({
+export function KpiCard({
   kpi,
   canManage,
   isMenuOpen,
@@ -3561,11 +3586,15 @@ function KpiCard({
   recomputing,
   isSelected,
   onToggleSelect,
+  // Page dédiée (/kpis/:id) : la carte démarre dépliée, sans case de sélection.
+  fullPage = false,
+  // Incrémenté par la page dédiée à chaque mutation de relevé, pour refetcher l'historique.
+  historyRefreshKey = 0,
 }) {
   const currentUser = useCurrentUser();
-  const [showDetails, setShowDetails] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const [showChart, setShowChart] = useState(false);
+  const [showDetails, setShowDetails] = useState(Boolean(fullPage));
+  const [showHistory, setShowHistory] = useState(Boolean(fullPage));
+  const [showChart, setShowChart] = useState(Boolean(fullPage));
   const [chartType, setChartType] = useState('line'); // 'line' | 'bar'
   const [showImports, setShowImports] = useState(false);
   const [imports, setImports] = useState(null);
@@ -3671,6 +3700,27 @@ function KpiCard({
   const isCountGrouped = seriesConfigs.length === 1 && seriesConfigs[0].calc_type === 'count_grouped';
   const latestRecord = records[records.length - 1];
 
+  // Domaine Y du grand graphique : toujours inclure les objectifs (celui du KPI + ceux des
+  // séries personnalisées), sinon la ligne d'objectif sort du cadre dès que toutes les
+  // valeurs sont en dessous (ou au-dessus) de la cible. Légère marge (5 %) pour que la ligne
+  // ne soit pas collée au bord.
+  const referenceTargets = [
+    ...(hasTarget && someSeriesFollowsKpi ? [kpi.target] : []),
+    ...averagesByLabel
+      .filter(({ settings }) => settings.custom && settings.target !== null && settings.target !== undefined)
+      .map(({ settings }) => settings.target),
+  ];
+  const chartYDomain = [
+    (dataMin) => {
+      const min = Math.min(0, dataMin, ...referenceTargets);
+      return min < 0 ? min * 1.05 : min;
+    },
+    (dataMax) => {
+      const max = Math.max(dataMax, ...referenceTargets);
+      return max > 0 ? max * 1.05 : max;
+    },
+  ];
+
   async function loadModuleEvidence() {
     if (!latestRecord?.id) {
       setModuleEvidenceError('La preuve sera disponible après un nouveau recalcul.');
@@ -3760,10 +3810,10 @@ function KpiCard({
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+    <div className={fullPage ? '' : 'rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-4'}>
       <div className="flex flex-col items-start gap-3 lg:flex-row">
         <div className="flex w-full min-w-0 flex-1 items-start gap-2">
-          {canManage && (
+          {canManage && onToggleSelect && (
             <input
               type="checkbox"
               checked={isSelected}
@@ -3771,6 +3821,43 @@ function KpiCard({
               className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary"
             />
           )}
+          {fullPage ? (
+            // Page dédiée : pas de bouton replier/déplier, juste l'objectif et les badges —
+            // le nom est déjà le h1 de la page, tout le détail est affiché en dessous.
+            <div className="min-w-0 flex-1 self-center">
+              {hasTarget && someSeriesFollowsKpi && (
+                <p className="text-sm font-medium text-slate-700">
+                  Objectif : {targetDirection === 'max' ? '≤' : '≥'} {kpi.target} {kpi.unit || ''}
+                </p>
+              )}
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                {!showMultiSeries && StatusIcon && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${KPI_STATUS_BADGE_STYLES[status]}`}
+                  >
+                    <StatusIcon size={11} aria-hidden="true" />
+                    {KPI_STATUS_LABELS[status]}
+                  </span>
+                )}
+                {kpi.frequency && (
+                  <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
+                    {FREQUENCY_LABELS[kpi.frequency] || kpi.frequency}
+                  </span>
+                )}
+                {isModuleBased && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700">
+                    <RefreshCw size={11} aria-hidden="true" />
+                    Auto — {MODULE_KPI_LABELS[kpi.source_module] || kpi.source_module}
+                  </span>
+                )}
+                {isSnapshot && (
+                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+                    photo à date
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
           <button
             type="button"
             onClick={() => setShowDetails((prev) => !prev)}
@@ -3852,7 +3939,6 @@ function KpiCard({
                             y={target}
                             yAxisId={label}
                             stroke={SERIES_COLORS[index % SERIES_COLORS.length]}
-                            strokeDasharray="2 2"
                             strokeOpacity={0.55}
                           />
                         );
@@ -3878,6 +3964,7 @@ function KpiCard({
               {showDetails ? <ChevronUp size={16} className="text-primary" /> : <ChevronDown size={16} className="text-primary" />}
             </div>
           </button>
+          )}
         </div>
 
         <div className="flex shrink-0 items-start gap-1 self-end lg:self-auto">
@@ -4185,7 +4272,9 @@ function KpiCard({
           </button>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => onOpenRecordModal(kpi, null)} className="flex shrink-0 items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><Plus size={14} />Saisir une valeur</button>
+            {!fullPage && (
+              <button type="button" onClick={() => onOpenRecordModal(kpi, null)} className="flex shrink-0 items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><Plus size={14} />Saisir une valeur</button>
+            )}
             <button type="button" onClick={() => onOpenBulkRecordModal(kpi)} className="flex shrink-0 items-center gap-1.5 rounded-md border border-primary/40 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/5"><Upload size={14} />Saisie en masse</button>
           </div>
         )}
@@ -4207,6 +4296,13 @@ function KpiCard({
 
       <div className="mt-4 border-t border-slate-100 pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
+          {fullPage ? (
+            <h2 className="flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-slate-900">
+              <BarChart3 size={15} aria-hidden="true" />
+              Graphique
+              <span className="font-normal text-slate-400">({chartData.length} période{chartData.length > 1 ? 's' : ''})</span>
+            </h2>
+          ) : (
           <button
             type="button"
             onClick={() => setShowChart((prev) => !prev)}
@@ -4219,6 +4315,7 @@ function KpiCard({
             {showChart ? 'Masquer le graphique' : 'Voir le graphique'}
             <span className="font-normal text-slate-400">({chartData.length} période{chartData.length > 1 ? 's' : ''})</span>
           </button>
+          )}
 
           {showChart && !isCountGrouped && hasEnoughForChart && (
             <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium text-slate-600">
@@ -4257,12 +4354,12 @@ function KpiCard({
             {isCountGrouped ? (
               <DistributionView kpi={kpi} />
             ) : (
-              <div className="h-48 lg:h-56 2xl:h-64">
+              <div className={fullPage ? 'h-72 lg:h-[26rem]' : 'h-48 lg:h-56 2xl:h-64'}>
                 {hasEnoughForChart ? (
                   <>
                     <ResponsiveContainer width="100%" height="100%">
                       {chartType === 'bar' ? (
-                        <BarChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
+                        <BarChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
                           <CartesianGrid stroke={GRID_COLOR} vertical={false} />
                           <XAxis
                             dataKey="period_date"
@@ -4271,7 +4368,7 @@ function KpiCard({
                             tickLine={false}
                             tick={{ fill: MUTED_COLOR, fontSize: 11 }}
                           />
-                          <YAxis axisLine={false} tickLine={false} tick={{ fill: MUTED_COLOR, fontSize: 11 }} width={40} />
+                          <YAxis domain={chartYDomain} axisLine={false} tickLine={false} tick={{ fill: MUTED_COLOR, fontSize: 11 }} width={52} />
                           <Tooltip
                             formatter={(val, name) => [`${val} ${settingsByLabel.get(name)?.unit ?? kpi.unit ?? ''}`, name]}
                             labelFormatter={(label) => formatDate(label)}
@@ -4280,9 +4377,9 @@ function KpiCard({
                           {hasTarget && someSeriesFollowsKpi && (
                             <ReferenceLine
                               y={kpi.target}
-                              stroke={MUTED_COLOR}
-                              strokeDasharray="4 4"
-                              label={{ value: 'Objectif', position: 'insideTopRight', fontSize: 11, fill: MUTED_COLOR }}
+                              stroke={TARGET_COLOR}
+                              strokeWidth={2}
+                              label={{ value: 'Objectif', position: 'insideTopRight', fontSize: 11, fill: TARGET_COLOR }}
                             />
                           )}
                           {averagesByLabel
@@ -4292,7 +4389,7 @@ function KpiCard({
                                 key={`target-${label}`}
                                 y={settings.target}
                                 stroke={color}
-                                strokeDasharray="4 4"
+                                strokeWidth={2}
                                 strokeOpacity={0.7}
                                 label={{ value: `Objectif ${label}`, position: 'insideBottomRight', fontSize: 10, fill: color }}
                               />
@@ -4321,7 +4418,7 @@ function KpiCard({
                           {showMultiSeries && <Legend wrapperStyle={{ fontSize: 11 }} />}
                         </BarChart>
                       ) : (
-                        <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
+                        <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
                           <CartesianGrid stroke={GRID_COLOR} vertical={false} />
                           <XAxis
                             dataKey="period_date"
@@ -4330,7 +4427,7 @@ function KpiCard({
                             tickLine={false}
                             tick={{ fill: MUTED_COLOR, fontSize: 11 }}
                           />
-                          <YAxis axisLine={false} tickLine={false} tick={{ fill: MUTED_COLOR, fontSize: 11 }} width={40} />
+                          <YAxis domain={chartYDomain} axisLine={false} tickLine={false} tick={{ fill: MUTED_COLOR, fontSize: 11 }} width={52} />
                           <Tooltip
                             formatter={(val, name) => [`${val} ${settingsByLabel.get(name)?.unit ?? kpi.unit ?? ''}`, name]}
                             labelFormatter={(label) => formatDate(label)}
@@ -4339,9 +4436,9 @@ function KpiCard({
                           {hasTarget && someSeriesFollowsKpi && (
                             <ReferenceLine
                               y={kpi.target}
-                              stroke={MUTED_COLOR}
-                              strokeDasharray="4 4"
-                              label={{ value: 'Objectif', position: 'insideTopRight', fontSize: 11, fill: MUTED_COLOR }}
+                              stroke={TARGET_COLOR}
+                              strokeWidth={2}
+                              label={{ value: 'Objectif', position: 'insideTopRight', fontSize: 11, fill: TARGET_COLOR }}
                             />
                           )}
                           {averagesByLabel
@@ -4351,7 +4448,7 @@ function KpiCard({
                                 key={`target-${label}`}
                                 y={settings.target}
                                 stroke={color}
-                                strokeDasharray="4 4"
+                                strokeWidth={2}
                                 strokeOpacity={0.7}
                                 label={{ value: `Objectif ${label}`, position: 'insideBottomRight', fontSize: 10, fill: color }}
                               />
@@ -4402,6 +4499,12 @@ function KpiCard({
 
       {!isCountGrouped && (
         <div className="mt-3 border-t border-slate-100 pt-3">
+          {fullPage ? (
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+              <History size={15} aria-hidden="true" />
+              Historique des relevés et export Excel
+            </h2>
+          ) : (
           <button
             type="button"
             onClick={() => setShowHistory((prev) => !prev)}
@@ -4412,7 +4515,8 @@ function KpiCard({
             {showHistory ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             {showHistory ? 'Masquer l’historique et l’export Excel' : 'Historique et export Excel'}
           </button>
-          {!showHistory && (
+          )}
+          {!showHistory && !fullPage && (
             <p className="mt-1 text-xs text-slate-600">
               Ouvrez ce panneau pour consulter tous les relevés et télécharger l’Excel avec graphique.
             </p>
@@ -4426,6 +4530,7 @@ function KpiCard({
                 onEditRecord={(record) => onOpenRecordModal(kpi, record)}
                 onDeleteRecord={(record) => onDeleteRecord(kpi, record)}
                 chartType={chartType}
+                refreshKey={historyRefreshKey}
               />
             </div>
           )}
@@ -4458,6 +4563,163 @@ function KpiCard({
         </>
       )}
     </div>
+  );
+}
+
+const KPI_STATUS_ICONS = { good: CheckCircle2, warning: AlertTriangle, bad: AlertCircle };
+
+// Ligne compacte de la liste des KPI : toute la ligne est un lien vers la page dédiée du KPI
+// (/kpis/:id). Le détail (graphique, historique, imports…) ne vit plus que sur cette page
+// dédiée — la liste reste légère et lisible même avec des dizaines de KPI.
+function KpiListRow({
+  kpi,
+  canManage,
+  isSelected,
+  onToggleSelect,
+  isMenuOpen,
+  onToggleMenu,
+  onEdit,
+  onCopy,
+  onMove,
+  onDelete,
+}) {
+  const summary = getKpiOverviewSummary(kpi);
+  const StatusIcon = KPI_STATUS_ICONS[summary.status];
+  const isModuleBased = kpi.calculation_type === 'module';
+  const hasTarget = kpi.target !== null && kpi.target !== undefined;
+  const valueLabel = summary.multiSeries
+    ? `${summary.seriesCount} séries`
+    : summary.average === null
+      ? 'Aucune valeur'
+      : `${summary.average} ${kpi.unit || ''}`.trim();
+
+  function closeMenuThen(action) {
+    onToggleMenu(null);
+    action(kpi);
+  }
+
+  return (
+    <li className="relative flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-sm transition-colors focus-within:border-primary/50 hover:border-primary/50 hover:shadow sm:gap-3">
+      {canManage && (
+        <input
+          type="checkbox"
+          checked={isSelected}
+          onChange={onToggleSelect}
+          aria-label={`Sélectionner le KPI ${kpi.name}`}
+          className="h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary"
+        />
+      )}
+      <Link
+        to={`/kpis/${kpi.id}`}
+        aria-label={`Ouvrir la page du KPI ${kpi.name} — ${valueLabel}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium text-slate-900">{kpi.name}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            {StatusIcon ? (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${KPI_STATUS_BADGE_STYLES[summary.status]}`}
+              >
+                <StatusIcon size={11} aria-hidden="true" />
+                {KPI_STATUS_LABELS[summary.status]}
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-500">
+                Pas encore évalué
+              </span>
+            )}
+            {kpi.frequency && (
+              <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-500">
+                {FREQUENCY_LABELS[kpi.frequency] || kpi.frequency}
+              </span>
+            )}
+            {isModuleBased && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 font-medium text-violet-700">
+                <RefreshCw size={11} aria-hidden="true" />
+                Auto — {MODULE_KPI_LABELS[kpi.source_module] || kpi.source_module}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="hidden shrink-0 text-right sm:block">
+          <p className={`text-sm font-semibold ${KPI_STATUS_STYLES[summary.status]}`}>{valueLabel}</p>
+          <p className="text-xs text-slate-500">
+            {hasTarget
+              ? `Objectif ${(kpi.target_direction || 'min') === 'max' ? '≤' : '≥'} ${kpi.target} ${kpi.unit || ''}`.trim()
+              : `${summary.recordCount} relevé${summary.recordCount > 1 ? 's' : ''}`}
+          </p>
+          {summary.latestDate && <p className="text-xs text-slate-400">Dernier relevé : {formatDate(summary.latestDate)}</p>}
+        </div>
+        {summary.sparkSeries && summary.sparkSeries.length > 0 && (
+          <div className="hidden md:block">
+            <Sparkline series={summary.sparkSeries} target={kpi.target} status={summary.status} />
+          </div>
+        )}
+        <ChevronRight size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
+      </Link>
+      {canManage && (
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => onToggleMenu(kpi.id)}
+            aria-label={`Actions pour le KPI ${kpi.name}`}
+            aria-expanded={isMenuOpen}
+            aria-haspopup="menu"
+            className="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <MoreVertical size={17} aria-hidden="true" />
+          </button>
+          {isMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => onToggleMenu(null)} />
+              <div
+                role="menu"
+                aria-label={`Actions pour ${kpi.name}`}
+                className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-lg"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuThen(onEdit)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  <Pencil size={14} aria-hidden="true" />
+                  Modifier
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuThen(onCopy)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  <Copy size={14} aria-hidden="true" />
+                  Dupliquer
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuThen(onMove)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  <FolderInput size={14} aria-hidden="true" />
+                  Déplacer
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuThen(onDelete)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  Supprimer
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -4539,7 +4801,7 @@ function FolderTile({ folder, canManage, onOpen, onRename, onDelete }) {
 
 // Modale propre pour dupliquer un KPI avec ses séries sans les données
 // Remplace window.prompt() qui n'est pas supporté dans les webviews / certains navigateurs.
-function CopyKpiModal({ kpi, onClose, onCopied }) {
+export function CopyKpiModal({ kpi, onClose, onCopied }) {
   const [name, setName] = useState(`${kpi.name} (copie)`);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -4697,7 +4959,7 @@ function FolderFormModal({ folder, parentId, onClose, onSaved }) {
 
 // Sélecteur de dossier de destination pour déplacer un KPI existant — même principe de
 // navigation (dossiers cliquables + fil d'Ariane) que la page principale, en plus compact.
-function MoveKpiModal({ kpi, onClose, onMoved }) {
+export function MoveKpiModal({ kpi, onClose, onMoved }) {
   const [pickerFolderId, setPickerFolderId] = useState(kpi.folder_id || null);
   const [breadcrumb, setBreadcrumb] = useState([]);
   const [folders, setFolders] = useState([]);
@@ -4955,13 +5217,7 @@ export default function Kpis() {
   const [kpis, setKpis] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [recordModal, setRecordModal] = useState(null); // { kpi, record } — record null = création
-  const [bulkRecordModal, setBulkRecordModal] = useState(null);
   const [formModal, setFormModal] = useState(null); // null fermé, 'new' création, objet kpi édition
-  const [importModal, setImportModal] = useState(null); // le kpi en cours d'import, ou null
-  const [configModal, setConfigModal] = useState(null); // le kpi dont on édite la recette, ou null
-  const [manualSeriesModal, setManualSeriesModal] = useState(null); // le kpi dont on gère les séries manuelles, ou null
-  const [proofModal, setProofModal] = useState(null); // { kpi, record } — preuve derrière un point du graphique
   const [openMenuId, setOpenMenuId] = useState(null);
   const [generatingReport, setGeneratingReport] = useState(false);
   const [generatingReportXlsx, setGeneratingReportXlsx] = useState(false);
@@ -4986,26 +5242,10 @@ export default function Kpis() {
   const [isBulkMoveModalOpen, setIsBulkMoveModalOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
-  const [capaModal, setCapaModal] = useState(null); // le kpi pour lequel on crée une CAPA, ou null
-  const [recomputingId, setRecomputingId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [kpiPage, setKpiPage] = useState(1);
   const [kpiPageSize, setKpiPageSize] = useState(KPI_PAGE_SIZE);
-
-  async function handleRecompute(kpi) {
-    setRecomputingId(kpi.id);
-    setError('');
-    try {
-      await api.post(`/kpis/${kpi.id}/recompute`);
-      const { data } = await api.get(`/kpis/${kpi.id}`);
-      setKpis((prev) => prev.map((k) => (k.id === kpi.id ? data : k)));
-    } catch (err) {
-      setError(err.response?.data?.error || 'Impossible de recalculer ce KPI.');
-    } finally {
-      setRecomputingId(null);
-    }
-  }
 
   function toggleSelect(id) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -5140,34 +5380,6 @@ export default function Kpis() {
     setMoveModal(null);
   }
 
-  function handleRecordSaved(kpiId, record, isEditing) {
-    setKpis((prev) =>
-      prev.map((kpi) => {
-        if (kpi.id !== kpiId) return kpi;
-        const records = isEditing
-          ? kpi.records.map((r) => (r.id === record.id ? record : r))
-          : [...kpi.records, record];
-        return { ...kpi, records };
-      })
-    );
-    setRecordModal(null);
-  }
-
-  async function handleDeleteRecord(kpi, record) {
-    if (!window.confirm(`Supprimer la valeur du ${formatDate(record.period_date)} ?`)) return;
-
-    try {
-      await api.delete(`/kpis/${kpi.id}/records/${record.id}`);
-      setKpis((prev) =>
-        prev.map((item) =>
-          item.id === kpi.id ? { ...item, records: item.records.filter((r) => r.id !== record.id) } : item
-        )
-      );
-    } catch {
-      setError('Impossible de supprimer cette valeur.');
-    }
-  }
-
   function handleSaved(data, isEditing) {
     if (isEditing) {
       // PATCH ne renvoie pas les records : on fusionne pour ne pas les perdre.
@@ -5176,18 +5388,6 @@ export default function Kpis() {
       setKpis((prev) => [...prev, { ...data, records: [] }]);
     }
     setFormModal(null);
-  }
-
-  // Un import ou une config de calcul peuvent changer à la fois les records ET
-  // calculation_config (ex : premier import d'un KPI en count_grouped) — un refetch complet
-  // du KPI est plus simple et plus sûr qu'une fusion locale partielle des deux à la fois.
-  async function refreshKpi(kpiId) {
-    try {
-      const { data } = await api.get(`/kpis/${kpiId}`);
-      setKpis((prev) => prev.map((kpi) => (kpi.id === kpiId ? data : kpi)));
-    } catch {
-      // best effort — la carte garde son état précédent si le refetch échoue
-    }
   }
 
   async function handleDelete(kpi) {
@@ -5377,7 +5577,8 @@ export default function Kpis() {
       </div>
       <p className="mt-2 text-xs text-slate-600">
         « Exporter » en haut génère le rapport de tous les KPI, tous dossiers confondus.
-        Pour l’Excel avec graphique d’un seul KPI, utilisez le menu « Excel / Word » de sa carte.
+        Chaque KPI a désormais sa page dédiée : ouvrez-la d’un clic sur sa ligne pour le graphique,
+        l’historique et les exports individuels.
       </p>
       <PageGuide id="kpis" />
 
@@ -5446,9 +5647,9 @@ export default function Kpis() {
       )}
 
       {loading || foldersLoading ? (
-        <div className="mt-4 flex w-full flex-col gap-4">
-          {[0, 1, 2].map((key) => (
-            <div key={key} className="h-72 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        <div className="mt-4 flex w-full flex-col gap-2" aria-busy="true" aria-label="Chargement des KPI">
+          {[0, 1, 2, 3, 4, 5].map((key) => (
+            <div key={key} className="h-20 animate-pulse rounded-lg border border-slate-200 bg-white" />
           ))}
         </div>
       ) : (
@@ -5522,57 +5723,27 @@ export default function Kpis() {
             <>
               <p className="mt-4 text-xs text-slate-500">{filteredKpis.length} KPI au total</p>
               {kpiPagination}
-              <div className="mt-2 flex w-full flex-col gap-2">
+              <ul className="mt-2 flex w-full list-none flex-col gap-2 p-0" aria-label="Liste des KPI">
               {visibleKpis.map((kpi) => (
-                <KpiCard
+                <KpiListRow
                   key={kpi.id}
                   kpi={kpi}
                   canManage={canManage}
+                  isSelected={selectedIds.includes(kpi.id)}
+                  onToggleSelect={() => toggleSelect(kpi.id)}
                   isMenuOpen={openMenuId === kpi.id}
                   onToggleMenu={toggleMenu}
                   onEdit={setFormModal}
                   onCopy={handleCopyKpi}
-                  onDelete={handleDelete}
                   onMove={setMoveModal}
-                  onOpenRecordModal={(kpiArg, record) => setRecordModal({ kpi: kpiArg, record })}
-                  onOpenBulkRecordModal={setBulkRecordModal}
-                  onDeleteRecord={handleDeleteRecord}
-                  onOpenImportModal={setImportModal}
-                  onOpenConfigModal={setConfigModal}
-                  onOpenManualSeriesModal={setManualSeriesModal}
-                  onViewProof={(kpiArg, record) => setProofModal({ kpi: kpiArg, record })}
-                  onOpenCapaModal={setCapaModal}
-                  onRecompute={handleRecompute}
-                  recomputing={recomputingId === kpi.id}
-                  isSelected={selectedIds.includes(kpi.id)}
-                  onToggleSelect={() => toggleSelect(kpi.id)}
+                  onDelete={handleDelete}
                 />
               ))}
-              </div>
+              </ul>
               {kpiPagination}
             </>
           )}
         </>
-      )}
-
-      {recordModal && (
-        <RecordModal
-          kpi={recordModal.kpi}
-          record={recordModal.record}
-          onClose={() => setRecordModal(null)}
-          onSaved={(data, isEditing) => handleRecordSaved(recordModal.kpi.id, data, isEditing)}
-        />
-      )}
-
-      {bulkRecordModal && (
-        <BulkRecordModal
-          kpi={bulkRecordModal}
-          onClose={() => setBulkRecordModal(null)}
-          onSaved={() => {
-            setBulkRecordModal(null);
-            loadKpis(currentFolderId);
-          }}
-        />
       )}
 
       {formModal && (
@@ -5583,44 +5754,6 @@ export default function Kpis() {
           users={users}
           onClose={() => setFormModal(null)}
           onSaved={handleSaved}
-        />
-      )}
-
-      {capaModal && (
-        <CreateCapaFromKpiModal
-          kpi={capaModal}
-          onClose={() => setCapaModal(null)}
-          onCreated={(capa) => {
-            setKpis((prev) => prev.map((k) => (k.id === capaModal.id ? { ...k, linked_capa: capa } : k)));
-            setCapaModal(null);
-          }}
-        />
-      )}
-
-      {importModal && (
-        <ImportWizardModal
-          kpi={importModal}
-          canManage={canManage}
-          onClose={() => setImportModal(null)}
-          onImported={() => refreshKpi(importModal.id)}
-        />
-      )}
-
-      {configModal && (
-        <SeriesManagerModal
-          kpi={configModal}
-          canManage={canManage}
-          onClose={() => setConfigModal(null)}
-          onSaved={() => refreshKpi(configModal.id)}
-        />
-      )}
-
-      {manualSeriesModal && (
-        <ManualSeriesManagerModal
-          kpi={manualSeriesModal}
-          canManage={canManage}
-          onClose={() => setManualSeriesModal(null)}
-          onSaved={() => refreshKpi(manualSeriesModal.id)}
         />
       )}
 
@@ -5644,10 +5777,6 @@ export default function Kpis() {
             setKpis((prev) => [created, ...prev]);
           }}
         />
-      )}
-
-      {proofModal && (
-        <RecordProofModal kpi={proofModal.kpi} record={proofModal.record} onClose={() => setProofModal(null)} />
       )}
 
       {compareOpen && (

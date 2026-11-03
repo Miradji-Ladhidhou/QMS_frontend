@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import { Link2, Plus, X } from 'lucide-react';
 import { api } from '../../lib/api.js';
 
-const KIND_LABELS = { audit: 'Audit', supplier: 'Fournisseur', kpi: 'KPI', procedure: 'Procédure' };
+const KIND_LABELS = { audit: 'Audit', supplier: 'Fournisseur', kpi: 'KPI' };
 const FIELD_CLASS =
   'w-full rounded-md border border-slate-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary sm:py-2 sm:text-sm';
 
 // Éléments du système qualité rattachés à ce risque : audit qui l'a révélé, fournisseur concerné, KPI qui
-// le mesure, procédure qui le maîtrise. Lecture pour tous, rattachement/détachement pour admin/manager.
+// le mesure. Lecture pour tous, rattachement/détachement pour admin/manager.
 export default function RiskLinksCard({ riskId, canManage, refreshKey, onChanged }) {
   const [links, setLinks] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -87,7 +87,7 @@ export default function RiskLinksCard({ riskId, canManage, refreshKey, onChanged
       </div>
 
       {links.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-400">Aucun audit, fournisseur, KPI ou procédure lié à ce risque.</p>
+        <p className="mt-2 text-sm text-slate-400">Aucun audit, fournisseur ou KPI lié à ce risque.</p>
       ) : (
         <ul className="mt-2 space-y-1.5">
           {links.map((link) => (

@@ -14,7 +14,6 @@ export const APP_MODULE_LABELS = {
   haccp: 'HACCP',
   suppliers: 'Fournisseurs',
   'management-reviews': 'Revues de direction',
-  procedures: 'Procédures',
   accidents: 'Accidents du travail',
   pdca: 'PDCA',
   'nonconforming-outputs': 'Non-conformités produit/service',

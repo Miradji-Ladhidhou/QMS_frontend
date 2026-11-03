@@ -26,12 +26,11 @@ const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 const ProblemResolutionGuide = lazy(() => import('./pages/ProblemResolutionGuide.jsx'));
 const LiensUtiles = lazy(() => import('./pages/LiensUtiles.jsx'));
 const Planning = lazy(() => import('./pages/Planning.jsx'));
-// Documents.jsx, Procedures.jsx, MyApprovals.jsx et QualityPolicy.jsx ne sont plus chargées
-// directement en tant que routes : elles sont maintenant quatre onglets assemblés par
-// DocumentsHub.jsx (fusion des menus "Documents"/"Procédures"/"Mes approbations"/"Politique
+// Documents.jsx, MyApprovals.jsx et QualityPolicy.jsx ne sont plus chargées
+// directement en tant que routes : elles sont maintenant trois onglets assemblés par
+// DocumentsHub.jsx (fusion des menus "Documents"/"Mes approbations"/"Politique
 // qualité", voir Layout.jsx), et lazy-importées depuis ce fichier-là.
 const Documents = lazy(() => import('./pages/Documents.jsx'));
-const Procedures = lazy(() => import('./pages/Procedures.jsx'));
 const MyApprovals = lazy(() => import('./pages/MyApprovals.jsx'));
 const QualityPolicy = lazy(() => import('./pages/QualityPolicy.jsx'));
 const DocumentDetail = lazy(() => import('./pages/DocumentDetail.jsx'));
@@ -48,12 +47,14 @@ const CapaDetail = lazy(() => import('./pages/CapaDetail.jsx'));
 // "Personnel" en "Ressources humaines", voir Layout.jsx), et lazy-importées depuis ce
 // fichier-là. /trainings/matrix reste une route séparée, inchangée.
 const Trainings = lazy(() => import('./pages/Trainings.jsx'));
+const TrainingDetail = lazy(() => import('./pages/TrainingDetail.jsx'));
 const Employees = lazy(() => import('./pages/Employees.jsx'));
 const PublicQuiz = lazy(() => import('./pages/PublicQuiz.jsx'));
 const GuestShare = lazy(() => import('./pages/GuestShare.jsx'));
 const Shares = lazy(() => import('./pages/Shares.jsx'));
 const SkillMatrix = lazy(() => import('./pages/SkillMatrix.jsx'));
 const Kpis = lazy(() => import('./pages/Kpis.jsx'));
+const KpiDetail = lazy(() => import('./pages/KpiDetail.jsx'));
 const QqoqccpDetail = lazy(() => import('./pages/QqoqccpDetail.jsx'));
 // Audits.jsx et ManagementReviews.jsx ne sont plus chargées directement en tant que routes :
 // elles sont maintenant deux onglets assemblés par QmsOversight.jsx (fusion des menus "Audits
@@ -63,7 +64,6 @@ const Audits = lazy(() => import('./pages/Audits.jsx'));
 const ManagementReviews = lazy(() => import('./pages/ManagementReviews.jsx'));
 const AuditDetail = lazy(() => import('./pages/AuditDetail.jsx'));
 const ManagementReviewDetail = lazy(() => import('./pages/ManagementReviewDetail.jsx'));
-const ProcedureDetail = lazy(() => import('./pages/ProcedureDetail.jsx'));
 // Complaints.jsx et CustomerSatisfaction.jsx ne sont plus chargées directement en tant que
 // routes : elles sont maintenant deux onglets assemblés par CustomerFeedback.jsx (fusion des
 // deux menus "Réclamations clients"/"Satisfaction client" en un seul, voir Layout.jsx), et
@@ -181,8 +181,10 @@ export default function App() {
                       <Route path="complaints/:id" element={<ComplaintDetail />} />
                       <Route path="trainings" element={<Trainings />} />
                       <Route path="trainings/matrix" element={<SkillMatrix />} />
+                      <Route path="trainings/:id" element={<TrainingDetail />} />
                       <Route path="kpis" element={<Kpis />} />
                       <Route path="kpis/modules" element={<ModuleKpis />} />
+                      <Route path="kpis/:id" element={<KpiDetail />} />
                       <Route path="qqoqccp" element={<Qqoqccp />} />
                       <Route path="qqoqccp/:id" element={<QqoqccpDetail />} />
                       <Route path="audits" element={<Audits />} />
@@ -204,8 +206,6 @@ export default function App() {
                       <Route path="suppliers/:id" element={<SupplierDetail />} />
                       <Route path="management-reviews" element={<ManagementReviews />} />
                       <Route path="management-reviews/:id" element={<ManagementReviewDetail />} />
-                      <Route path="procedures" element={<Procedures />} />
-                      <Route path="procedures/:id" element={<ProcedureDetail />} />
                       <Route path="settings" element={<Settings />} />
                       <Route path="shares" element={<Shares />} />
                       <Route path="quality-policy" element={<QualityPolicy />} />

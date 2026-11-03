@@ -186,7 +186,6 @@ const TYPE_LABELS = {
   capa: 'Action corrective et préventive (CAPA)',
   complaint: 'Réclamation',
   qqoqccp: 'Analyse QQOQCCP',
-  procedure: 'Procédure',
   accident: 'Accident du travail',
   pdca: 'Projet PDCA',
   audit: 'Audit interne',
@@ -286,7 +285,7 @@ function ResourceView({ data, onBack, token }) {
       </dl>
       {data.can_export && <div className="mt-4 flex flex-wrap gap-3">
         <button type="button" disabled={exporting} onClick={() => exportResource()} className="rounded border border-slate-300 px-3 py-2 text-sm">Exporter les données (JSON)</button>
-        {['document', 'procedure'].includes(data.resource_type) &&
+        {data.resource_type === 'document' &&
           <button type="button" disabled={exporting} onClick={() => exportResource(true)} className="rounded border border-slate-300 px-3 py-2 text-sm">Télécharger le fichier</button>}
         {data.resource_type === 'supplier' && resource.documents?.filter((file) => file.file_name).map((file) =>
           <button key={file.id} type="button" disabled={exporting} onClick={() => exportResource(true, file.id)} className="rounded border border-slate-300 px-3 py-2 text-sm">Télécharger {file.title}</button>)}
