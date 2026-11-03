@@ -28,6 +28,7 @@ import {
   Siren,
   Smile,
   CalendarClock,
+  TableProperties,
   Thermometer,
   Truck,
   Users2,
@@ -112,6 +113,9 @@ export const NAV_ITEMS = [
   // dessous, qui reste alwaysVisible pour préserver l'accessibilité de Politique qualité —
   // ISO 9001 §5.2) : n'apparaît plus comme lien séparé dans le menu latéral.
   { key: 'documents', to: '/documents', label: 'Documents', icon: FileText },
+  // Registres documentaires : module séparé de la bibliothèque (anciennement onglet de
+  // /documents, voir pages/Registers.jsx) — clé propre pour la visibilité et le forfait.
+  { key: 'registers', to: '/registers', label: 'Registres', icon: TableProperties },
   // Fusionne Documents, Mes approbations ('my-approvals'
   // plus bas) et Politique qualité (voir DocumentsHub.jsx) — lien de menu volontairement
   // alwaysVisible (pas de `key` propre, comme l'était Politique qualité seule auparavant) :
@@ -353,6 +357,7 @@ export default function Layout() {
     '/planning': 'planning',
     '/tasks': 'planning',
     '/documents': 'documents',
+    '/registers': 'registers',
     '/capas': 'capas',
     '/complaints': 'complaints',
     '/trainings': 'trainings',

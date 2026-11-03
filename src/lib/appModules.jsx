@@ -4,6 +4,7 @@ export const APP_MODULE_LABELS = {
   dashboard: 'Tableau de bord',
   planning: 'Planning et tâches',
   documents: 'Documents',
+  registers: 'Registres',
   capas: 'CAPA',
   complaints: 'Réclamations',
   trainings: 'Formations',

@@ -31,6 +31,9 @@ const Planning = lazy(() => import('./pages/Planning.jsx'));
 // DocumentsHub.jsx (fusion des menus "Documents"/"Mes approbations"/"Politique
 // qualité", voir Layout.jsx), et lazy-importées depuis ce fichier-là.
 const Documents = lazy(() => import('./pages/Documents.jsx'));
+// Registres documentaires : module séparé de la bibliothèque (anciennement onglet
+// ?tab=registers de Documents.jsx, qui redirige encore les vieux liens vers /registers).
+const Registers = lazy(() => import('./pages/Registers.jsx'));
 const MyApprovals = lazy(() => import('./pages/MyApprovals.jsx'));
 const QualityPolicy = lazy(() => import('./pages/QualityPolicy.jsx'));
 const DocumentDetail = lazy(() => import('./pages/DocumentDetail.jsx'));
@@ -175,6 +178,7 @@ export default function App() {
                       <Route path="planning" element={<Planning />} />
                       <Route path="documents" element={<Documents />} />
                       <Route path="documents/:id" element={<DocumentDetail />} />
+                      <Route path="registers" element={<Registers />} />
                       <Route path="capas" element={<Capas />} />
                       <Route path="capas/:id" element={<CapaDetail />} />
                       <Route path="complaints" element={<Complaints />} />
