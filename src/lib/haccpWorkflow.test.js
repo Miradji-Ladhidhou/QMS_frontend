@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getHaccpWorkflow, HACCP_DOSSIER_FIELDS, HACCP_WORKFLOW_STAGES } from './haccpWorkflow.js';
+import {
+  getHaccpWorkflow,
+  HACCP_DOSSIER_FIELDS,
+  HACCP_METHOD_PRINCIPLES,
+  HACCP_METHOD_STEPS,
+  HACCP_WORKFLOW_STAGES,
+} from './haccpWorkflow.js';
 
 function planWith(hazards, overrides = {}) {
   return {
@@ -18,6 +24,14 @@ const hazard = { control_type: 'ccp', decision_justification: 'Maîtrise essenti
 
 test('workflow exposes four distinct preparation and monitoring stages', () => {
   assert.deepEqual(HACCP_WORKFLOW_STAGES.map((stage) => stage.id), ['dossier', 'analysis', 'ccps', 'surveillance']);
+});
+
+test('methodology navigation exposes exactly seven principles and twelve ordered steps', () => {
+  assert.equal(HACCP_METHOD_PRINCIPLES.length, 7);
+  assert.deepEqual(HACCP_METHOD_STEPS.map((step) => step.number), Array.from({ length: 12 }, (_, index) => index + 1));
+  assert.deepEqual(HACCP_METHOD_PRINCIPLES.map((principle) => principle.steps.length), [6, 1, 1, 1, 1, 1, 1]);
+  assert.equal(HACCP_METHOD_STEPS[5].principle, 1);
+  assert.equal(HACCP_METHOD_STEPS[11].principle, 7);
 });
 
 test('missing preliminary dossier information points to the dossier, even on active plans', () => {

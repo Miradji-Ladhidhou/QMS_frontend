@@ -25,6 +25,7 @@ import { qualificationOf, qualificationOptionSuffix } from '../lib/auditorQualif
 import DriveEvidencePanel from '../components/DriveEvidencePanel.jsx';
 import { useEvidenceExportSelection } from '../lib/useEvidenceExportSelection.js';
 import ShareRecordPanel from '../components/ShareRecordPanel.jsx';
+import HaccpAuditPlansCard from '../components/haccp/HaccpAuditPlansCard.jsx';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -529,6 +530,8 @@ export default function AuditDetail() {
           </div>
         )}
       </div>
+
+      <HaccpAuditPlansCard auditId={audit.id} />
 
       <AuditChecklist auditId={audit.id} canManage={canManage} />
 

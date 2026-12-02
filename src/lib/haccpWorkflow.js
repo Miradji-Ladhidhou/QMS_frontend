@@ -19,6 +19,38 @@ export const HACCP_WORKFLOW_STAGES = [
   { id: 'surveillance', title: 'Relevés', description: 'Mesurez les CCP opérationnels, consultez les résultats et traitez les écarts.' },
 ];
 
+export const HACCP_METHOD_PRINCIPLES = [
+  { number: 1, title: 'Procéder à une analyse des risques à tous les stades de la production alimentaire', steps: [1, 2, 3, 4, 5, 6] },
+  { number: 2, title: 'Déterminer les points critiques pour la maîtrise (CCP)', steps: [7] },
+  { number: 3, title: 'Fixer le ou les seuils critiques', steps: [8] },
+  { number: 4, title: 'Mettre en place un système de surveillance permettant de maîtriser les CCP', steps: [9] },
+  { number: 5, title: 'Déterminer les mesures correctives à prendre lorsque la surveillance révèle qu’un CCP donné n’est pas maîtrisé', steps: [10] },
+  { number: 6, title: 'Appliquer des procédures de vérification afin de confirmer que le système HACCP fonctionne efficacement', steps: [11] },
+  { number: 7, title: 'Constituer un dossier dans lequel figureront toutes les procédures et tous les relevés concernant ces principes et leur mise en application', steps: [12] },
+];
+
+export const HACCP_METHOD_STEPS = [
+  { number: 1, principle: 1, title: 'Constituer l’équipe HACCP' },
+  { number: 2, principle: 1, title: 'Rassembler les données relatives au produit' },
+  { number: 3, principle: 1, title: 'Identifier l’utilisation attendue' },
+  { number: 4, principle: 1, title: 'Construire un diagramme de fabrication' },
+  { number: 5, principle: 1, title: 'Confirmer le diagramme de fabrication' },
+  { number: 6, principle: 1, title: 'Lister les dangers et les mesures préventives' },
+  { number: 7, principle: 2, title: 'Déterminer le CCP' },
+  { number: 8, principle: 3, title: 'Établir les limites critiques aux CCP' },
+  { number: 9, principle: 4, title: 'Établir le système de surveillance des CCP' },
+  { number: 10, principle: 5, title: 'Établir un plan d’actions correctives' },
+  { number: 11, principle: 6, title: 'Vérifier' },
+  { number: 12, principle: 7, title: 'Documenter' },
+];
+
+export const HACCP_METHOD_STATUS_LABELS = {
+  not_started: 'Non commencée',
+  in_progress: 'En cours',
+  completed: 'Terminée',
+  validated: 'Validée',
+};
+
 const hasText = (value) => typeof value === 'string' && Boolean(value.trim());
 
 export function getHaccpWorkflow(plan) {

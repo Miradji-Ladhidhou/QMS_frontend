@@ -7,7 +7,13 @@ import { useUsers } from '../lib/useUsers.js';
 import { openBlankTab } from '../lib/openInNewTab.js';
 import { getWordDownload } from '../lib/pdfExport.js';
 import { describeDue, formatInterval } from '../lib/haccpMonitoring.js';
-import { getHaccpWorkflow, HACCP_WORKFLOW_STAGES } from '../lib/haccpWorkflow.js';
+import {
+  getHaccpWorkflow,
+  HACCP_METHOD_PRINCIPLES,
+  HACCP_METHOD_STEPS,
+  HACCP_METHOD_STATUS_LABELS,
+  HACCP_WORKFLOW_STAGES,
+} from '../lib/haccpWorkflow.js';
 import { applyCcpSuggestion, ccpSuggestionGuidance, nextCcpNumber } from '../lib/haccpCcpSuggestion.js';
 import { isManagerRole } from '../lib/roles.js';
 import { useCurrentUser } from '../lib/useCurrentUser.js';
@@ -35,6 +41,8 @@ import HaccpReviewCard from '../components/haccp/HaccpReviewCard.jsx';
 import ReadingForm from '../components/haccp/ReadingForm.jsx';
 import HaccpDossierCard from '../components/haccp/HaccpDossierCard.jsx';
 import CcpApprovalCard from '../components/haccp/CcpApprovalCard.jsx';
+import HaccpMethodologyDetails from '../components/haccp/HaccpMethodologyDetails.jsx';
+import HaccpAiAssistant from '../components/haccp/HaccpAiAssistant.jsx';
 import ShareRecordPanel from '../components/ShareRecordPanel.jsx';
 
 const FIELD_CLASS =
@@ -1204,6 +1212,10 @@ export default function HaccpDetail() {
   const [priorityDelays, setPriorityDelays] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [methodologyProgress, setMethodologyProgress] = useState(null);
+  const [methodologyError, setMethodologyError] = useState('');
+  const [selectedMethodStep, setSelectedMethodStep] = useState(1);
+  const [unlockReason, setUnlockReason] = useState('');
   const [activeTab, setActiveTab] = useState('dossier');
   const [focusedCcpId, setFocusedCcpId] = useState('');
   const stageHeadingRef = useRef(null);
@@ -1236,6 +1248,13 @@ export default function HaccpDetail() {
     try {
       const { data } = await api.get(`/haccp/plans/${id}`);
       setPlan(data);
+      try {
+        const { data: progress } = await api.get(`/haccp/plans/${id}/workflow`);
+        setMethodologyProgress(progress);
+        setMethodologyError('');
+      } catch (workflowError) {
+        setMethodologyError(workflowError.response?.data?.error || 'Impossible de charger la progression des 12 étapes.');
+      }
     } catch {
       setError('Impossible de charger ce plan HACCP.');
     } finally {
@@ -1247,10 +1266,15 @@ export default function HaccpDetail() {
   // restent ainsi à jour sans faire clignoter la page.
   async function refreshPlan() {
     try {
-      const { data } = await api.get(`/haccp/plans/${id}`);
+      const [{ data }, { data: progress }] = await Promise.all([
+        api.get(`/haccp/plans/${id}`),
+        api.get(`/haccp/plans/${id}/workflow`),
+      ]);
       setPlan(data);
+      setMethodologyProgress(progress);
+      setMethodologyError('');
     } catch (err) {
-      setError(err.response?.data?.error || "L'enregistrement est terminé, mais l'actualisation du plan a échoué. Rechargez la page avant de poursuivre.");
+      setMethodologyError(err.response?.data?.error || "L'enregistrement est terminé, mais l'actualisation du plan ou de sa progression a échoué. Rechargez la page avant de poursuivre.");
     }
   }
 
@@ -1269,6 +1293,28 @@ export default function HaccpDetail() {
       refreshPlan();
     } catch (err) {
       setError(err.response?.data?.error || 'Impossible de mettre à jour le statut.');
+    }
+  }
+
+  async function handleMethodStepStatus(status) {
+    setMethodologyError('');
+    try {
+      const { data } = await api.post(`/haccp/plans/${id}/workflow/${selectedMethodStep}/status`, { status });
+      setMethodologyProgress(data);
+    } catch (err) {
+      setMethodologyError(err.response?.data?.error || 'Impossible de mettre à jour le statut de cette étape.');
+    }
+  }
+
+  async function handleMethodStepUnlock(event) {
+    event.preventDefault();
+    setMethodologyError('');
+    try {
+      const { data } = await api.post(`/haccp/plans/${id}/workflow/${selectedMethodStep}/unlock`, { reason: unlockReason });
+      setMethodologyProgress(data);
+      setUnlockReason('');
+    } catch (err) {
+      setMethodologyError(err.response?.data?.error || 'Impossible de déverrouiller cette étape.');
     }
   }
 
@@ -1349,6 +1395,22 @@ export default function HaccpDetail() {
   if (!plan) return null;
   const workflow = getHaccpWorkflow(plan);
   const currentStage = HACCP_WORKFLOW_STAGES.find((stage) => stage.id === activeTab);
+  const selectedMethodStepData = HACCP_METHOD_STEPS.find((step) => step.number === selectedMethodStep);
+  const selectedMethodProgress = methodologyProgress?.steps.find((step) => step.step_number === selectedMethodStep);
+  const selectedPrinciple = HACCP_METHOD_PRINCIPLES.find((principle) => principle.number === selectedMethodStepData?.principle);
+  const selectedPrincipleProgress = methodologyProgress?.principles.find((principle) => principle.principle_number === selectedMethodStepData?.principle);
+
+  function openMethodStep(stepNumber) {
+    setSelectedMethodStep(stepNumber);
+    setActiveTab([4, 6, 7].includes(stepNumber) ? 'analysis' : [8, 9, 10, 11].includes(stepNumber) ? 'ccps' : 'dossier');
+    requestAnimationFrame(() => stageHeadingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  function openSelectedMethodContent() {
+    const targetTab = [4, 6, 7].includes(selectedMethodStep) ? 'analysis' : [8, 9, 10, 11].includes(selectedMethodStep) ? 'ccps' : 'dossier';
+    setActiveTab(targetTab);
+    requestAnimationFrame(() => stageHeadingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
 
   return (
     <div>
@@ -1386,6 +1448,108 @@ export default function HaccpDetail() {
         </div>
       </div>
       {error && <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+      {methodologyError && <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{methodologyError}</p>}
+
+      <section aria-label="Parcours chronologique HACCP" className="mt-4 rounded-xl border border-primary-100 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Parcours HACCP — 7 principes, 12 étapes</h2>
+            <p className="mt-1 text-sm text-slate-600">Les étapes de fabrication restent distinctes de ce parcours méthodologique.</p>
+          </div>
+          {methodologyProgress && (
+            <p className="rounded-full bg-primary-50 px-3 py-1 text-sm font-medium text-primary">
+              Progression : {methodologyProgress.validated_steps}/{methodologyProgress.total_steps} validées ({methodologyProgress.progress_percent}%)
+            </p>
+          )}
+        </div>
+        <div className="mt-4 space-y-3">
+          {HACCP_METHOD_PRINCIPLES.map((principle) => {
+            const principleProgress = methodologyProgress?.principles.find((item) => item.principle_number === principle.number);
+            return (
+              <section key={principle.number} className="rounded-lg border border-slate-200 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-800">P{principle.number} · {principle.title}</h3>
+                  {principleProgress && (
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                      {HACCP_METHOD_STATUS_LABELS[principleProgress.status]}
+                    </span>
+                  )}
+                </div>
+                <ol className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {HACCP_METHOD_STEPS.filter((step) => step.principle === principle.number).map((step) => {
+                    const stepProgress = methodologyProgress?.steps.find((item) => item.step_number === step.number);
+                    const selected = selectedMethodStep === step.number;
+                    return (
+                      <li key={step.number}>
+                        <button
+                          type="button"
+                          aria-current={selected ? 'step' : undefined}
+                          onClick={() => openMethodStep(step.number)}
+                          className={`min-h-[64px] w-full rounded-md border px-3 py-2 text-left ${selected ? 'border-primary bg-primary-50' : 'border-slate-200 hover:border-primary'}`}
+                        >
+                          <span className="flex items-start justify-between gap-2">
+                            <span className="text-sm font-medium text-slate-800">Étape {step.number} · {step.title}</span>
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${stepProgress?.locked && !stepProgress.unlocked_by_override ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                              {stepProgress?.locked && !stepProgress.unlocked_by_override ? 'Verrouillée' : HACCP_METHOD_STATUS_LABELS[stepProgress?.status || 'not_started']}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            );
+          })}
+        </div>
+
+        {selectedMethodStepData && selectedMethodProgress && (
+          <div className="mt-4 rounded-lg border border-primary-100 bg-primary-50 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Principe P{selectedMethodStepData.principle} · Étape {selectedMethodStep}</p>
+            <h3 className="mt-1 text-sm font-semibold text-slate-900">{selectedMethodStepData.title}</h3>
+            <p className="mt-1 text-xs text-slate-600">{selectedPrinciple?.title} · Statut du principe : {HACCP_METHOD_STATUS_LABELS[selectedPrincipleProgress?.status || 'not_started']}</p>
+            {selectedMethodProgress.locked && !selectedMethodProgress.unlocked_by_override && (
+              <p className="mt-2 text-sm text-amber-800">Les étapes précédentes doivent être validées avant de poursuivre.</p>
+            )}
+            {!selectedMethodProgress.ready && selectedMethodProgress.missing.length > 0 && (
+              <p className="mt-2 text-sm text-slate-700">
+                À documenter : {selectedMethodProgress.missing.map((item) => item.replaceAll('_', ' ')).join(', ')}.
+              </p>
+            )}
+            {selectedMethodProgress.unlocked_by_override && (
+              <p className="mt-2 text-xs text-amber-800">Déverrouillage exceptionnel autorisé et tracé.</p>
+            )}
+            <HaccpMethodologyDetails
+              plan={plan}
+              stepNumber={selectedMethodStep}
+              canManage={canManage}
+              onSaved={(updated) => setPlan((previous) => ({ ...previous, ...updated }))}
+            />
+            <HaccpAiAssistant
+              key={`${plan.id}-${selectedMethodStep}`}
+              planId={plan.id}
+              stepNumber={selectedMethodStep}
+              canManage={canManage}
+            />
+            <button type="button" onClick={openSelectedMethodContent} className="mt-3 min-h-[40px] rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700">
+              Ouvrir les données de cette étape
+            </button>
+            {canManage && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" disabled={selectedMethodProgress.locked || selectedMethodProgress.status === 'validated'} onClick={() => handleMethodStepStatus('in_progress')} className="min-h-[40px] rounded-md border border-slate-300 bg-white px-3 text-sm disabled:opacity-50">En cours</button>
+                <button type="button" disabled={selectedMethodProgress.locked || !selectedMethodProgress.ready || selectedMethodProgress.status === 'validated'} onClick={() => handleMethodStepStatus('completed')} className="min-h-[40px] rounded-md border border-slate-300 bg-white px-3 text-sm disabled:opacity-50">Terminer</button>
+                <button type="button" disabled={selectedMethodProgress.locked || !selectedMethodProgress.ready || selectedMethodProgress.status === 'validated'} onClick={() => handleMethodStepStatus('validated')} className="min-h-[40px] rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50">Valider l’étape</button>
+              </div>
+            )}
+            {currentUser?.role === 'admin' && selectedMethodProgress.locked && (
+              <form onSubmit={handleMethodStepUnlock} className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <input value={unlockReason} onChange={(event) => setUnlockReason(event.target.value)} minLength={8} maxLength={1000} required placeholder="Justification du déverrouillage exceptionnel" className="min-h-[40px] min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-sm" />
+                <button type="submit" className="min-h-[40px] rounded-md border border-amber-300 bg-white px-3 text-sm font-medium text-amber-900">Déverrouiller</button>
+              </form>
+            )}
+          </div>
+        )}
+      </section>
 
       <section aria-label="Parcours HACCP" className="mt-4 rounded-xl border border-primary-100 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-base font-semibold text-slate-900">Votre plan, étape par étape</h2>
@@ -1418,6 +1582,7 @@ export default function HaccpDetail() {
         ))}
       </nav>
       <div ref={stageHeadingRef} className="mt-4 scroll-mt-24">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">Principe P{selectedMethodStepData.principle} · Étape {selectedMethodStep} — {selectedMethodStepData.title}</p>
         <h2 className="text-base font-semibold text-slate-900">{currentStage.title}</h2>
         <p className="mt-1 text-sm text-slate-600">{currentStage.description}</p>
       </div>
