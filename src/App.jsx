@@ -125,6 +125,23 @@ function AppRoutes() {
   const isGuestPath = pathname.startsWith('/guest/');
 
   useEffect(() => {
+    function preventModalBackdropDismiss(event) {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+
+      const isModalBackdrop =
+        target.classList.contains('fixed') &&
+        target.classList.contains('inset-0') &&
+        ['z-50', 'z-[60]', 'z-[70]'].some((className) => target.classList.contains(className));
+
+      if (isModalBackdrop) event.stopPropagation();
+    }
+
+    document.addEventListener('click', preventModalBackdropDismiss, true);
+    return () => document.removeEventListener('click', preventModalBackdropDismiss, true);
+  }, []);
+
+  useEffect(() => {
     if (isGuestPath) return undefined;
 
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
