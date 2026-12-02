@@ -140,7 +140,7 @@ export default function Shares() {
     try {
       const { data } = await api.post('/shares/bundles', {
         title, email, expires_in_days: days, recipient_type: recipientType, subject_id: subjectId,
-        can_edit: recipientType === 'guest' ? false : canEdit, can_export: canExport,
+        can_edit: canEdit, can_export: canExport,
         items: [...selected.values()].map(({ resource_type, resource_id }) => ({ resource_type, resource_id })),
       });
       setMessage(recipientType === 'guest'
@@ -210,7 +210,7 @@ export default function Shares() {
         {role === 'admin' && <Link to="/settings?tab=visibility" className="mt-2 inline-block text-sm font-medium text-primary underline">Configurer les accès habituels aux modules</Link>}
       </header>
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
-        <Eye className="mr-2 inline" size={17} /> Sans compte : lecture seule. Avec compte : lecture ou modification.
+        <Eye className="mr-2 inline" size={17} /> Un invité sans compte peut consulter les fiches et, si vous l’autorisez, modifier les champs permis. Avec compte : droits de modification selon le partage.
         Le lot est figé à l’envoi : les nouveaux éléments d’un module ne sont jamais ajoutés automatiquement.
         Les données des éléments choisis restent consultées dans leur état actuel.
         Les restrictions du partage priment sur les droits habituels, sauf pour les administrateurs.
@@ -281,9 +281,9 @@ export default function Shares() {
                   : users.filter((user) => user.role !== 'admin').map((user) => <option key={user.id} value={user.id}>{user.full_name || user.email}</option>)}
               </select></div>}
             <div><label htmlFor="share-edit" className="mb-1 block text-sm font-medium text-slate-700">Accès</label>
-              <select id="share-edit" value={canEdit ? 'edit' : 'read'} disabled={busy || recipientType === 'guest'}
+              <select id="share-edit" value={canEdit ? 'edit' : 'read'} disabled={busy}
                 onChange={(event) => setCanEdit(event.target.value === 'edit')} className={INPUT_CLASS}>
-                <option value="read">Lecture seule</option><option value="edit">Lecture et modification des fiches / fichiers</option>
+                <option value="read">Lecture seule</option><option value="edit">Lecture et modification des champs permis</option>
               </select></div>
             <label className="flex items-start gap-2 text-sm text-slate-700">
               <input type="checkbox" checked={canExport} disabled={busy} onChange={(event) => setCanExport(event.target.checked)} className="mt-1" />
@@ -308,8 +308,13 @@ export default function Shares() {
             return <li key={share.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div><p className="font-medium text-slate-800">{share.title}</p>
                 <p className="text-sm text-slate-600">{share.email} · {share.item_count} élément(s)</p>
+                <p className="text-xs text-slate-500">{share.can_edit ? 'Modification autorisée sur les champs permis' : 'Lecture seule'}</p>
                 <p className="text-xs text-slate-500">{share.revoked_at ? 'Révoqué' : expired ? 'Expiré' : 'Actif'} · Expiration : {new Date(share.expires_at).toLocaleString('fr-FR')}</p></div>
               {!share.revoked_at && !expired && <button type="button" onClick={() => revoke(share)} disabled={!!revoking} className="rounded-md border border-red-200 px-3 py-2 text-sm text-red-600 disabled:opacity-50">{revoking === share.id ? 'Révocation...' : 'Révoquer tout le lot'}</button>}
+              {!share.revoked_at && !expired && <label className="flex items-center gap-2 text-sm text-slate-600">
+                <input type="checkbox" checked={share.can_edit} disabled={!!updating} onChange={(event) => changeRights(share, { can_edit: event.target.checked })} />
+                Modification autorisée
+              </label>}
               {!share.revoked_at && !expired && <label className="flex items-center gap-2 text-sm text-slate-600">
                 <input type="checkbox" checked={share.can_export} disabled={!!updating} onChange={(event) => changeRights(share, { can_export: event.target.checked })} />
                 Export et fichiers autorisés

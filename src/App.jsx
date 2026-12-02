@@ -119,10 +119,14 @@ function ScrollToTop() {
   return null;
 }
 
-export default function App() {
+function AppRoutes() {
   const [session, setSession] = useState(undefined);
+  const { pathname } = useLocation();
+  const isGuestPath = pathname.startsWith('/guest/');
 
   useEffect(() => {
+    if (isGuestPath) return undefined;
+
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
@@ -130,7 +134,18 @@ export default function App() {
     });
 
     return () => listener.subscription.unsubscribe();
-  }, []);
+  }, [isGuestPath]);
+
+  if (isGuestPath) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/guest/:token" element={<GuestShare />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    );
+  }
 
   if (session === undefined) {
     return (
@@ -144,7 +159,7 @@ export default function App() {
   // "/" est la page publique (vitrine) ; connecté, "/" est le tableau de bord de l'app. Aucun
   // chemin interne existant (/documents, /capas/:id, etc.) n'est modifié par ce choix.
   return (
-    <BrowserRouter>
+    <>
       <ScrollToTop />
       <CookieNotice />
       <Suspense fallback={<RouteFallback />}>
@@ -169,7 +184,6 @@ export default function App() {
                     {/* Lien de QCM reçu par email : ouvert sans compte, mais disponible aussi quand la
                         personne est déjà connectée (même page, jamais redirigée vers le tableau de bord). */}
                     <Route path="/quiz/:token" element={<PublicQuiz />} />
-                    <Route path="/guest/:token" element={<GuestShare />} />
                     <Route path="/super-admin" element={<SuperAdmin />} />
                     <Route path="/" element={<Layout />}>
                       <Route index element={<Dashboard />} />
@@ -238,12 +252,19 @@ export default function App() {
             <Route path="/legal/confidentialite" element={<LegalPrivacy />} />
             <Route path="/legal/mentions-legales" element={<LegalNotice />} />
             <Route path="/quiz/:token" element={<PublicQuiz />} />
-            <Route path="/guest/:token" element={<GuestShare />} />
             <Route path="/" element={<Landing />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}
       </Suspense>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   );
 }

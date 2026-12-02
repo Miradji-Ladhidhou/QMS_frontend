@@ -27,6 +27,7 @@ export default function ShareAccessPreview({ recipientType, subjectId, items, ca
 
   if (recipientType === 'guest') return <p className="rounded bg-blue-50 p-3 text-sm text-blue-800">
     Sans compte : seules les fiches sélectionnées seront accessibles via le lien et le code email.
+    {canEdit ? ' La modification est limitée aux champs autorisés de chaque fiche.' : ' L’accès est en lecture seule.'}
     Aucun accès au menu ni au reste des modules ne sera accordé.
   </p>;
   if (!subjectId || !items.length) return <p className="text-xs text-slate-500">Sélectionnez un destinataire et des éléments pour voir l’effet du partage.</p>;

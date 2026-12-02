@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { AlertCircle, Clock3, Eye, LockKeyhole } from 'lucide-react';
-import { publicApi } from '../lib/publicApi.js';
+import { guestShareApi } from '../lib/guestShareApi.js';
 import AppLogo from '../components/AppLogo.jsx';
 import { openBlankTab } from '../lib/openInNewTab.js';
 
@@ -122,6 +122,8 @@ const FIELD_LABELS = {
   full_name: 'Nom',
   job_title: 'Fonction',
   email: 'Email',
+  id: 'Identifiant',
+  kind: 'Type',
   is_active: 'Actif',
   location: 'Lieu',
   instructor: 'Formateur',
@@ -176,6 +178,15 @@ const FIELD_LABELS = {
   contact_phone: 'Téléphone du contact',
   training_exempt: 'Dispense de formation',
   training_exempt_reason: 'Motif de dispense',
+  containment_action: 'Action de confinement',
+  disposition: 'Disposition',
+  product_characteristics: 'Caractéristiques du produit',
+  flow_diagram_reference: 'Référence du diagramme de flux',
+  flow_diagram_verification: 'Vérification du diagramme de flux',
+  no_ccp_justification: 'Justification sans CCP',
+  validation_review_notes: 'Notes de validation',
+  verification_review_notes: 'Notes de vérification',
+  conclusions: 'Conclusions',
   issuer: 'Émetteur',
   issued_on: 'Émis le',
   expires_on: 'Expire le',
@@ -211,6 +222,42 @@ const BLOCKED = {
   code_expired: 'Le code a expiré. Demandez un nouvel accès à son propriétaire.',
 };
 
+const DATE_FIELDS = new Set([
+  'review_date', 'due_date', 'received_date', 'resolution_date', 'target_date', 'planned_date',
+  'period_start', 'period_end', 'next_evaluation_date', 'detected_at', 'survey_date', 'occurred_at',
+]);
+const NUMBER_FIELDS = new Set(['lost_days', 'likelihood', 'impact', 'score', 'target', 'frequency_months', 'recurrence_interval']);
+const LONG_TEXT_FIELDS = new Set([
+  'description', 'root_cause', 'corrective_action', 'preventive_action', 'effectiveness_notes',
+  'resolution', 'immediate_cause', 'immediate_actions', 'plan_content', 'do_content', 'check_content',
+  'act_content', 'current_controls', 'treatment_plan', 'scope', 'conclusion', 'participants',
+  'previous_actions_status', 'context_changes', 'resource_adequacy', 'improvement_opportunities',
+  'product_description', 'prerequisites', 'intended_use', 'consumer_groups', 'product_characteristics',
+  'flow_diagram_verification', 'no_ccp_justification', 'validation_review_notes', 'verification_review_notes',
+  'conclusions', 'comments', 'summary',
+]);
+const OPTION_LABELS = {
+  low: 'Faible',
+  medium: 'Moyen',
+  high: 'Élevé',
+  critical: 'Critique',
+  minor: 'Mineur',
+  moderate: 'Modéré',
+  severe: 'Sévère',
+  fatal: 'Mortel',
+  normal: 'Normale',
+  urgent: 'Urgente',
+  risk: 'Risque',
+  opportunity: 'Opportunité',
+  min: 'Minimum',
+  max: 'Maximum',
+  none: 'Aucune',
+  daily: 'Quotidienne',
+  weekly: 'Hebdomadaire',
+  monthly: 'Mensuelle',
+  yearly: 'Annuelle',
+};
+
 function Shell({ children }) {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:py-12">
@@ -228,24 +275,98 @@ function Shell({ children }) {
 function formatValue(value) {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
-  if (typeof value === 'object') return JSON.stringify(value, null, 2);
   return String(value);
 }
 
+const HIDDEN_DETAIL_FIELDS = new Set(['id', 'tenant_id', 'created_by', 'assigned_to']);
+
+function DetailValue({ value, depth = 0 }) {
+  if (Array.isArray(value)) {
+    if (!value.length) return <span>—</span>;
+    return <ul className="space-y-2">
+      {value.map((item, index) => {
+        const title = item && typeof item === 'object'
+          ? item.title || item.name || item.full_name || item.label || item.kind || `${index + 1}`
+          : null;
+        const entries = item && typeof item === 'object'
+          ? Object.entries(item).filter(([key, child]) => !HIDDEN_DETAIL_FIELDS.has(key) && child !== null && child !== '')
+          : null;
+        return <li key={item?.id || index} className="rounded-md border border-slate-200 bg-white p-3">
+          {title && <p className="mb-2 text-sm font-medium text-slate-800">{title}</p>}
+          {entries ? <dl className={`space-y-2 ${depth > 0 ? 'text-xs' : ''}`}>
+            {entries.filter(([key]) => key !== 'title' && key !== 'name' && key !== 'full_name' && key !== 'label' && key !== 'kind')
+              .map(([key, child]) => <div key={key} className="grid gap-1 sm:grid-cols-[minmax(8rem,0.35fr)_1fr] sm:gap-3">
+                <dt className="font-medium text-slate-500">{FIELD_LABELS[key] || key}</dt>
+                <dd className="whitespace-pre-wrap break-words text-slate-700"><DetailValue value={child} depth={depth + 1} /></dd>
+              </div>)}
+          </dl> : <DetailValue value={item} depth={depth + 1} />}
+        </li>;
+      })}
+    </ul>;
+  }
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value).filter(([key, child]) => !HIDDEN_DETAIL_FIELDS.has(key) && child !== null && child !== '');
+    if (!entries.length) return <span>—</span>;
+    return <dl className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
+      {entries.map(([key, child]) => <div key={key} className="grid gap-1 sm:grid-cols-[minmax(8rem,0.35fr)_1fr] sm:gap-3">
+        <dt className="font-medium text-slate-500">{FIELD_LABELS[key] || key}</dt>
+        <dd className="whitespace-pre-wrap break-words text-slate-700"><DetailValue value={child} depth={depth + 1} /></dd>
+      </div>)}
+    </dl>;
+  }
+  return <>{formatValue(value)}</>;
+}
+
 function ResourceView({ data, onBack, token }) {
-  const resource = data.resource || {};
+  const [resource, setResource] = useState(data.resource || {});
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [draft, setDraft] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const editableFields = data.can_edit ? data.editable_fields || [] : [];
+  const editableOptions = data.editable_options || {};
+  const changedFields = editableFields.filter((field) =>
+    String(draft[field] ?? '') !== String(resource[field] ?? '')
+  );
+  useEffect(() => {
+    setResource(data.resource || {});
+    setDraft(Object.fromEntries(editableFields.map((field) => [field, data.resource?.[field] ?? ''])));
+    setEditError('');
+    setSaved(false);
+  }, [data.resource, data.editable_fields, data.can_edit]);
+
+  async function saveChanges() {
+    if (!changedFields.length) return;
+    const targetId = data.item_id || data.resource_id;
+    if (!targetId) {
+      setEditError('Impossible d’identifier la fiche à modifier.');
+      return;
+    }
+    setSaving(true);
+    setEditError('');
+    setSaved(false);
+    try {
+      const changes = Object.fromEntries(changedFields.map((field) => [field, draft[field]]));
+      const { data: updated } = await guestShareApi.updateItem(token, targetId, changes);
+      setResource((current) => ({ ...current, ...updated.resource }));
+      setDraft(Object.fromEntries(editableFields.map((field) => [field, updated.resource[field] ?? ''])));
+      setSaved(true);
+    } catch (err) {
+      setEditError(err.response?.data?.error || 'Impossible d’enregistrer les modifications.');
+    } finally { setSaving(false); }
+  }
+
   async function exportResource(downloadFile = false, fileId = null) {
     const tab = downloadFile ? openBlankTab() : null;
     setExporting(true);
     setExportError('');
     try {
-      const accessToken = sessionStorage.getItem(`guest-share-access:${token}`);
-      const response = await publicApi.get(`/guest-shares/${token}/${downloadFile ? 'download' : 'export'}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: { ...(data.item_id ? { item_id: data.item_id } : {}), ...(fileId ? { file_id: fileId } : {}) },
-        responseType: downloadFile ? 'json' : 'blob',
+      const response = await guestShareApi.exportResource(token, {
+        download: downloadFile,
+        itemId: data.item_id,
+        fileId,
       });
       if (downloadFile) { if (tab) tab.location.href = response.data.url; }
       else {
@@ -270,19 +391,49 @@ function ResourceView({ data, onBack, token }) {
           <h1 className="mt-1 text-xl font-semibold text-slate-900">{resource.title || resource.name || resource.full_name || resource.customer_name || resource.number || TYPE_LABELS[data.resource_type]}</h1>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
-          <Eye size={14} /> Lecture seule
+          <Eye size={14} /> {editableFields.length ? 'Modification autorisée sur certains champs' : 'Lecture seule'}
         </span>
       </div>
       <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200">
         {Object.entries(resource)
-          .filter(([, value]) => value !== null && value !== '')
+          .filter(([key, value]) => !HIDDEN_DETAIL_FIELDS.has(key) &&
+            (editableFields.includes(key) || (value !== null && value !== '')))
           .map(([key, value]) => (
             <div key={key} className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(9rem,0.35fr)_1fr] sm:gap-4">
               <dt className="text-sm font-medium text-slate-600">{FIELD_LABELS[key] || key}</dt>
-              <dd className="whitespace-pre-wrap break-words text-sm text-slate-800">{formatValue(value)}</dd>
+              <dd className="whitespace-pre-wrap break-words text-sm text-slate-800">
+                {editableFields.includes(key) ? editableOptions[key] ? <select
+                  aria-label={FIELD_LABELS[key] || key}
+                  value={draft[key] ?? ''}
+                  onChange={(event) => { setDraft((current) => ({ ...current, [key]: event.target.value })); setSaved(false); }}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  {editableOptions[key].map((option) => <option key={option} value={option}>{OPTION_LABELS[option] || option}</option>)}
+                </select> : LONG_TEXT_FIELDS.has(key) ? <textarea
+                  aria-label={FIELD_LABELS[key] || key}
+                  rows={3}
+                  value={draft[key] ?? ''}
+                  onChange={(event) => { setDraft((current) => ({ ...current, [key]: event.target.value })); setSaved(false); }}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                /> : <input
+                  aria-label={FIELD_LABELS[key] || key}
+                  type={DATE_FIELDS.has(key) ? 'date' : NUMBER_FIELDS.has(key) ? 'number' : key === 'contact_email' || key === 'email' ? 'email' : 'text'}
+                  step={NUMBER_FIELDS.has(key) ? 'any' : undefined}
+                  value={DATE_FIELDS.has(key) ? String(draft[key] ?? '').slice(0, 10) : draft[key] ?? ''}
+                  onChange={(event) => { setDraft((current) => ({ ...current, [key]: event.target.value })); setSaved(false); }}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                /> : <DetailValue value={value} />}
+              </dd>
             </div>
           ))}
       </dl>
+      {editableFields.length > 0 && <div className="mt-4">
+        <button type="button" disabled={saving || !changedFields.length} onClick={saveChanges} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+          {saving ? 'Enregistrement...' : 'Enregistrer les modifications'}
+        </button>
+        {saved && <p role="status" className="mt-2 text-sm text-emerald-700">Modifications enregistrées.</p>}
+        {editError && <p role="alert" className="mt-2 text-sm text-red-600">{editError}</p>}
+      </div>}
       {data.can_export && <div className="mt-4 flex flex-wrap gap-3">
         <button type="button" disabled={exporting} onClick={() => exportResource()} className="rounded border border-slate-300 px-3 py-2 text-sm">Exporter les données (JSON)</button>
         {data.resource_type === 'document' &&
@@ -310,10 +461,7 @@ function BundleView({ data, token }) {
     setBusy(item.id);
     setError('');
     try {
-      const accessToken = sessionStorage.getItem(`guest-share-access:${token}`);
-      const { data: resource } = await publicApi.get(`/guest-shares/${token}/items/${item.id}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+      const { data: resource } = await guestShareApi.getItem(token, item.id);
       setDetail({ ...resource, item_id: item.id, tenant_name: data.tenant_name });
     } catch (err) {
       setError(BLOCKED[err.response?.data?.state] || err.response?.data?.error || 'Impossible de consulter cet élément.');
@@ -373,10 +521,9 @@ export default function GuestShare() {
 
   useEffect(() => {
     let active = true;
-    const savedAccessToken = sessionStorage.getItem(`guest-share-access:${token}`);
-    const request = savedAccessToken
-      ? publicApi.get(`/guest-shares/${token}/data`, { headers: { Authorization: `Bearer ${savedAccessToken}` } })
-      : publicApi.get(`/guest-shares/${token}`);
+    const request = guestShareApi.hasSession(token)
+      ? guestShareApi.getData(token)
+      : guestShareApi.getLink(token);
     request
       .then(({ data }) => {
         if (!active) return;
@@ -404,7 +551,7 @@ export default function GuestShare() {
     setError('');
     setBusy(true);
     try {
-      await publicApi.post(`/guest-shares/${token}/send-code`, { email });
+      await guestShareApi.sendCode(token, email);
       setCode('');
       setCodeSent(true);
       setPhase('code');
@@ -428,8 +575,7 @@ export default function GuestShare() {
     setError('');
     setBusy(true);
     try {
-      const { data } = await publicApi.post(`/guest-shares/${token}/verify`, { code });
-      sessionStorage.setItem(`guest-share-access:${token}`, data.access_token);
+      const { data } = await guestShareApi.verifyCode(token, code);
       setTenantName(data.tenant_name);
       setResourceData(data);
       setPhase('resource');
@@ -462,7 +608,7 @@ export default function GuestShare() {
             <h1 className="text-lg font-semibold text-slate-900">Vérifier votre adresse email</h1>
           </div>
           <p className="text-sm text-slate-600">
-            {tenantName && <><strong>{tenantName}</strong> vous a partagé des données en lecture seule. </>}
+            {tenantName && <><strong>{tenantName}</strong> vous a partagé des données avec un accès limité. </>}
             Saisissez l’adresse qui a reçu le lien. Nous vous enverrons un code séparé pour confirmer l’accès.
           </p>
           <form onSubmit={sendCode} className="mt-5 space-y-4">
@@ -511,7 +657,7 @@ export default function GuestShare() {
         <h1 className="text-lg font-semibold text-slate-900">Accès invité sécurisé</h1>
       </div>
       <p className="text-sm text-slate-600">
-        {tenantName && <><strong>{tenantName}</strong> vous a partagé des données en lecture seule. </>}
+        {tenantName && <><strong>{tenantName}</strong> vous a partagé des données avec un accès limité. </>}
         Saisissez le code à 8 chiffres envoyé séparément à {email} pour les consulter.
       </p>
       {codeSent && (
@@ -543,7 +689,7 @@ export default function GuestShare() {
           disabled={busy || code.length !== 8}
           className="w-full rounded-md bg-primary py-3 font-medium text-white hover:bg-primary-700 disabled:opacity-60"
         >
-          {busy ? 'Vérification...' : 'Consulter en lecture seule'}
+          {busy ? 'Vérification...' : 'Vérifier et ouvrir le partage'}
         </button>
       </form>
       <button
