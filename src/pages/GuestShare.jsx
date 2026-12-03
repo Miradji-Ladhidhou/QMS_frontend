@@ -358,7 +358,7 @@ function ResourceView({ data, onBack, token }) {
     } finally { setSaving(false); }
   }
 
-  async function exportResource(downloadFile = false, fileId = null) {
+  async function exportResource({ format, downloadFile = false, fileId = null } = {}) {
     const tab = downloadFile ? openBlankTab() : null;
     setExporting(true);
     setExportError('');
@@ -367,14 +367,21 @@ function ResourceView({ data, onBack, token }) {
         download: downloadFile,
         itemId: data.item_id,
         fileId,
+        format,
       });
       if (downloadFile) { if (tab) tab.location.href = response.data.url; }
       else {
         const url = URL.createObjectURL(response.data);
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'donnees-partagees.json';
+        const resourceName = resource.title || resource.name || resource.full_name || resource.customer_name ||
+          resource.number || TYPE_LABELS[data.resource_type] || 'fiche-partagee';
+        const baseName = resourceName.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'fiche-partagee';
+        link.download = `${baseName}.${format === 'word' ? 'docx' : format}`;
+        document.body.appendChild(link);
         link.click();
+        document.body.removeChild(link);
         URL.revokeObjectURL(url);
       }
     } catch (err) {
@@ -435,11 +442,19 @@ function ResourceView({ data, onBack, token }) {
         {editError && <p role="alert" className="mt-2 text-sm text-red-600">{editError}</p>}
       </div>}
       {data.can_export && <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" disabled={exporting} onClick={() => exportResource()} className="rounded border border-slate-300 px-3 py-2 text-sm">Exporter les données (JSON)</button>
+        <button type="button" disabled={exporting} onClick={() => exportResource({ format: 'pdf' })} className="rounded border border-slate-300 px-3 py-2 text-sm">
+          {exporting ? 'Export en cours...' : 'Exporter en PDF'}
+        </button>
+        <button type="button" disabled={exporting} onClick={() => exportResource({ format: 'word' })} className="rounded border border-slate-300 px-3 py-2 text-sm">
+          {exporting ? 'Export en cours...' : 'Exporter en Word'}
+        </button>
+        <button type="button" disabled={exporting} onClick={() => exportResource({ format: 'xlsx' })} className="rounded border border-slate-300 px-3 py-2 text-sm">
+          {exporting ? 'Export en cours...' : 'Exporter en Excel'}
+        </button>
         {data.resource_type === 'document' &&
-          <button type="button" disabled={exporting} onClick={() => exportResource(true)} className="rounded border border-slate-300 px-3 py-2 text-sm">Télécharger le fichier</button>}
+          <button type="button" disabled={exporting} onClick={() => exportResource({ downloadFile: true })} className="rounded border border-slate-300 px-3 py-2 text-sm">Télécharger le fichier</button>}
         {data.resource_type === 'supplier' && resource.documents?.filter((file) => file.file_name).map((file) =>
-          <button key={file.id} type="button" disabled={exporting} onClick={() => exportResource(true, file.id)} className="rounded border border-slate-300 px-3 py-2 text-sm">Télécharger {file.title}</button>)}
+          <button key={file.id} type="button" disabled={exporting} onClick={() => exportResource({ downloadFile: true, fileId: file.id })} className="rounded border border-slate-300 px-3 py-2 text-sm">Télécharger {file.title}</button>)}
       </div>}
       {!data.can_export && <p className="mt-3 text-xs text-slate-500">Export et téléchargement interdits pour ce partage.</p>}
       {exportError && <p role="alert" className="mt-3 text-sm text-red-600">{exportError}</p>}

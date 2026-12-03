@@ -66,7 +66,7 @@ export const guestShareApi = {
     ));
   },
 
-  exportResource(token, { download = false, itemId, fileId } = {}) {
+  exportResource(token, { download = false, itemId, fileId, format } = {}) {
     return withGuestSession(token, () => publicApi.get(
       sharePath(token, download ? '/download' : '/export'),
       {
@@ -74,6 +74,7 @@ export const guestShareApi = {
         params: {
           ...(itemId ? { item_id: itemId } : {}),
           ...(fileId ? { file_id: fileId } : {}),
+          ...(format ? { format } : {}),
         },
         responseType: download ? 'json' : 'blob',
       }
