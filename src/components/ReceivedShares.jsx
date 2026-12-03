@@ -49,6 +49,7 @@ export default function ReceivedShares({ revision = 0 }) {
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   useEffect(() => {
@@ -115,17 +116,27 @@ export default function ReceivedShares({ revision = 0 }) {
       if (tab) tab.location.href = data.url;
     } catch (err) { tab?.close(); setError(err.response?.data?.error || 'Téléchargement impossible.'); }
   }
-  async function exportData() {
+  async function exportData(format) {
+    const item = active;
+    setExportingFormat(format);
     setError('');
     try {
-      const { data } = await api.get(`/shares/received/${active.resource_type}/${active.resource_id}/export`, { responseType: 'blob' });
+      const { data } = await api.get(`/shares/received/${item.resource_type}/${item.resource_id}/export`, {
+        params: { format },
+        responseType: 'blob',
+      });
       const url = URL.createObjectURL(data);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'donnees-partagees.json';
+      const baseName = item.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'fiche-partagee';
+      link.download = `${baseName}.${format === 'word' ? 'docx' : format}`;
+      document.body.appendChild(link);
       link.click();
+      document.body.removeChild(link);
       URL.revokeObjectURL(url);
     } catch (err) { setError(err.response?.data?.error || 'Export impossible ou interdit.'); }
+    finally { setExportingFormat(''); }
   }
 
   return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
@@ -143,7 +154,17 @@ export default function ReceivedShares({ revision = 0 }) {
     {active && detail && <div className="space-y-4 border-t border-slate-200 pt-4">
       <h3 className="font-semibold">{active.label}</h3>
       <div className="flex flex-wrap gap-3 text-sm">
-        {detail.permissions.can_export && <button type="button" onClick={exportData} className="rounded border border-slate-300 px-3 py-2">Exporter les données (JSON)</button>}
+        {detail.permissions.can_export && <>
+          <button type="button" disabled={!!exportingFormat} onClick={() => exportData('pdf')} className="rounded border border-slate-300 px-3 py-2 disabled:opacity-50">
+            {exportingFormat === 'pdf' ? 'Export PDF...' : 'Exporter en PDF'}
+          </button>
+          <button type="button" disabled={!!exportingFormat} onClick={() => exportData('word')} className="rounded border border-slate-300 px-3 py-2 disabled:opacity-50">
+            {exportingFormat === 'word' ? 'Export Word...' : 'Exporter en Word'}
+          </button>
+          <button type="button" disabled={!!exportingFormat} onClick={() => exportData('xlsx')} className="rounded border border-slate-300 px-3 py-2 disabled:opacity-50">
+            {exportingFormat === 'xlsx' ? 'Export Excel...' : 'Exporter en Excel'}
+          </button>
+        </>}
         {detail.permissions.can_edit && active.resource_type !== 'quality_policy' &&
           <button type="button" onClick={() => setEditing((value) => !value)} className="rounded border border-slate-300 px-3 py-2" disabled={busy}>{editing ? 'Annuler' : 'Modifier la fiche'}</button>}
         {detail.permissions.can_edit && active.resource_type === 'document' &&
