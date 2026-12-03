@@ -22,7 +22,7 @@ export default function HaccpQuickGuide() {
           <li><strong>Confirmer le diagramme sur site.</strong> Comparez-le au fonctionnement réel et corrigez-le avec l’équipe.</li>
         </ol>
         <p className="text-xs text-slate-500">Dans l’outil : « Nouveau plan », puis ouvrez sa fiche.
-          Renseignez l’équipe et le périmètre, utilisez « Compléter le dossier » et ajoutez les étapes dans « Dangers ».</p>
+          Renseignez l’équipe et le périmètre, utilisez « Compléter le dossier » et ajoutez les étapes dans « Identifier les risques ».</p>
         <p className="text-xs text-slate-500">Pour chaque danger, « Analyser ce danger » ouvre une seule fenêtre guidée :
           décrivez le danger, choisissez et justifiez la maîtrise, puis complétez le suivi si vous retenez un CCP.
           Les boutons Retour conservent votre saisie. La décision est enregistrée avant le suivi ; vous pouvez aussi
@@ -40,7 +40,7 @@ export default function HaccpQuickGuide() {
             <strong>Déterminer les points critiques (CCP).</strong> Justifiez où une maîtrise est essentielle pour prévenir,
             éliminer ou réduire un danger significatif à un niveau acceptable. Un danger significatif ne signifie pas automatiquement un CCP.
             Si une maîtrise nécessaire n’existe pas, modifiez le procédé et réévaluez-le avant mise en service.
-            Dans « Dangers », documentez la décision : prérequis, CCP ou procédé à modifier.
+            Dans « Identifier les risques », documentez la décision : règles d’hygiène, point critique (CCP) ou procédé à modifier.
           </li>
           <li>
             <strong>Établir des limites critiques validées.</strong> Pour chaque CCP, définissez des critères mesurables ou observables,
@@ -70,10 +70,10 @@ export default function HaccpQuickGuide() {
         </ol>
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           <p className="font-semibold">3. Mettre en service dans l’outil</p>
-          <p className="mt-1">Enregistrez les CCP en brouillon. Dans « Préparer les CCP », rejoignez les champs manquants
+          <p className="mt-1">Enregistrez les CCP en brouillon. Dans « Définir les contrôles », complétez les informations manquantes
             avec « Compléter ». Après examen des preuves et de la cohérence, un administrateur ou manager autorisé confirme
             et approuve chaque CCP. Activez ensuite le plan lorsque le dossier et les décisions sont complets.
-            L’espace « Relevés » sépare le suivi quotidien de la préparation. Les CCP opérationnels des plans actifs apparaissent dans « Relevés du jour ».</p>
+            L’espace « Suivre les contrôles » sépare le suivi quotidien de la préparation. Les CCP opérationnels des plans actifs apparaissent dans « Relevés du jour ».</p>
           <p className="mt-1">L’IA ne constitue pas une preuve. Le compteur de champs renseignés et le statut « Actif » ne certifient
             pas la conformité. Modifier un CCP opérationnel impose une nouvelle approbation.</p>
         </div>

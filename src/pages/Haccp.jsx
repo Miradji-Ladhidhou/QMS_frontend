@@ -444,35 +444,6 @@ export default function Haccp() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">HACCP</h1>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Link
-            to="/haccp/today"
-            className="flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-          >
-            <ClipboardList size={18} />
-            Relevés du jour
-            {dueCounts?.overdue > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{dueCounts.overdue}</span>}
-          </Link>
-          <ExportMenu
-            disabled={plans.length === 0}
-            onExportPdf={() => handleExportPdf()}
-            exportingPdf={exportingPdf}
-            onExportXlsx={() => handleExportXlsx()}
-            exportingXlsx={exportingXlsx}
-            onExportWord={() => handleExportWord()}
-            exportingWord={exportingWord}
-            onExportDrive={tenant?.storage_provider === 'google_drive' ? () => handleExportDrive() : undefined}
-            exportingDrive={exportingDrive}
-          />
-          <button
-            type="button"
-            onClick={() => handleExportAuditPdf(selectedIds.length > 0 ? selectedIds : undefined)}
-            disabled={exportingAuditPdf || plans.length === 0}
-            title="Rapport détaillé (étapes, dangers, CCP, surveillance) — pour un audit"
-            className="flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
-          >
-            {exportingAuditPdf ? <Loader2 size={18} className="animate-spin" /> : <ClipboardCheck size={18} />}
-            Exporter l'analyse complète
-          </button>
           {canManage && (
             <button
               type="button"
@@ -483,6 +454,43 @@ export default function Haccp() {
               Nouveau plan
             </button>
           )}
+          <Link
+            to="/haccp/today"
+            className="flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            <ClipboardList size={18} />
+            Relevés du jour
+            {dueCounts?.overdue > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{dueCounts.overdue}</span>}
+          </Link>
+          <details className="rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-700">
+            <summary className="flex min-h-[22px] cursor-pointer list-none items-center justify-center gap-2 font-medium">
+              <ClipboardCheck size={18} />
+              Exports
+            </summary>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <ExportMenu
+                disabled={plans.length === 0}
+                onExportPdf={() => handleExportPdf()}
+                exportingPdf={exportingPdf}
+                onExportXlsx={() => handleExportXlsx()}
+                exportingXlsx={exportingXlsx}
+                onExportWord={() => handleExportWord()}
+                exportingWord={exportingWord}
+                onExportDrive={tenant?.storage_provider === 'google_drive' ? () => handleExportDrive() : undefined}
+                exportingDrive={exportingDrive}
+              />
+              <button
+                type="button"
+                onClick={() => handleExportAuditPdf(selectedIds.length > 0 ? selectedIds : undefined)}
+                disabled={exportingAuditPdf || plans.length === 0}
+                title="Rapport détaillé (étapes, dangers, CCP, surveillance) — pour un audit"
+                className="flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+              >
+                {exportingAuditPdf ? <Loader2 size={18} className="animate-spin" /> : <ClipboardCheck size={18} />}
+                Rapport d’audit PDF
+              </button>
+            </div>
+          </details>
         </div>
       </div>
       <PageGuide id="haccp" />

@@ -45,6 +45,27 @@ test('missing preliminary dossier information points to the dossier, even on act
   assert.equal(workflow.pendingCcps, 0);
 });
 
+test('structured team, product and diagram details satisfy the main dossier workflow', () => {
+  const workflow = getHaccpWorkflow(planWith([{ ...hazard, ccp: { status: 'approved' } }], {
+    status: 'active',
+    team: '',
+    team_members: [{ name: 'A. Martin', role: 'Responsable qualité', competencies: 'Analyse HACCP', is_responsible: true }],
+    product_characteristics: '',
+    product_composition: 'Ingrédients documentés',
+    product_packaging: 'Emballage fermé',
+    product_shelf_life: 'DLC indiquée',
+    product_storage_conditions: 'Conservation réfrigérée',
+    intended_use: 'Produit consommé après préparation',
+    consumer_groups: 'Adultes et personnes sensibles',
+    flow_diagram_verification: '',
+    flow_diagram_confirmed_at: '2026-02-01',
+    flow_diagram_confirmation_participants: 'Équipe HACCP',
+    flow_diagram_deviations: 'Aucun écart observé',
+  }));
+  assert.equal(workflow.dossierCompleted, 8);
+  assert.equal(workflow.next.stage, 'surveillance');
+});
+
 test('analysis guidance covers absent steps, unanalysed steps, missing decisions and process changes', () => {
   for (const plan of [
     planWith([], { steps: [] }),

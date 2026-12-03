@@ -587,10 +587,8 @@ export const PAGE_GUIDES = {
     title: "Plan HACCP d'un produit",
     body: (
       <p>
-        Complétez le <strong>dossier HACCP</strong>, analysez les dangers et justifiez la décision de maîtrise.
-        Suivez les quatre espaces : <strong>Dossier → Dangers → Préparer les CCP → Relevés</strong>.
-        Dans Dangers, <strong>Analyser ce danger</strong> vous guide dans une même fenêtre :
-        danger, décision de maîtrise, puis suivi uniquement si un CCP est retenu.
+        Suivez les quatre étapes : <strong>Préparer le dossier → Identifier les risques → Définir les contrôles → Suivre les contrôles</strong>.
+        L’écran vous recommande quoi faire ensuite. Si un point critique (CCP) est nécessaire, l’outil vous guide pour définir ses consignes.
         Les propositions IA deviennent des <strong>brouillons CCP</strong> : seuls les CCP approuvés et les CCP existants conservés autorisent la surveillance.
       </p>
     ),
@@ -611,7 +609,7 @@ export const PAGE_GUIDES = {
           <strong>Revue du plan :</strong> la revue annuelle est programmée à l'activation (rappel 7 jours avant, le jour même, puis chaque semaine de
           retard). « Marquer revu » conserve une <strong>version</strong> du plan ; « Versions » montre ce qui a changé, quand et par qui.{' '}
           <strong>Éléments liés</strong> rattache fournisseurs et formations requises — l'application vérifie que les responsables de surveillance
-          sont formés. <strong>Exporter</strong> : PDF ou Word du plan ; fiche PDF de chaque point critique et fiche de relevés vierge à imprimer (espace Relevés).
+          sont formés. <strong>Exporter</strong> : PDF ou Word du plan ; fiche PDF de chaque point critique et fiche de relevés vierge à imprimer (onglet « Suivre les contrôles »).
         </p>
       </>
     ),

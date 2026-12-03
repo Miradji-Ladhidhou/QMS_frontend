@@ -236,7 +236,7 @@ function AppRoutes() {
                       <Route path="customer-satisfaction/:id" element={<CustomerSatisfactionDetail />} />
                       <Route path="haccp" element={<Haccp />} />
                       <Route path="haccp/today" element={<HaccpToday />} />
-                      <Route path="haccp/:id" element={<HaccpDetail />} />
+                      <Route path="haccp/:id/:view?/:stepId?" element={<HaccpDetail />} />
                       <Route path="suppliers" element={<Suppliers />} />
                       <Route path="suppliers/:id" element={<SupplierDetail />} />
                       <Route path="management-reviews" element={<ManagementReviews />} />

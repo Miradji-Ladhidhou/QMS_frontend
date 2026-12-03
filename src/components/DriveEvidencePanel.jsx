@@ -180,6 +180,7 @@ export default function DriveEvidencePanel({
   recordId,
   title = 'Photos de preuve',
   captionPlaceholder = 'Ex. Défaut constaté avant correction',
+  readOnly = false,
   exportSelectionEnabled = false,
   onExportSelectionChange,
 }) {
@@ -236,6 +237,7 @@ export default function DriveEvidencePanel({
   }, [exportSelectionEnabled, exportSelectedIds, items, onExportSelectionChange, moduleKey, recordId]);
 
   async function uploadPhoto(event) {
+    if (readOnly) return;
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
@@ -284,6 +286,7 @@ export default function DriveEvidencePanel({
   }
 
   async function deletePhoto(item) {
+    if (readOnly) return;
     if (!window.confirm(`Supprimer la photo « ${item.file_name} » de Google Drive ?`)) return;
     setError('');
     try {
@@ -323,6 +326,7 @@ export default function DriveEvidencePanel({
   }
 
   async function deleteSelectedPhotos() {
+    if (readOnly) return;
     const selectedItems = items.filter((item) => selectedIds.has(item.id));
     if (selectedItems.length === 0 || deletingSelected) return;
     if (!window.confirm(`Supprimer ${selectedItems.length} photo${selectedItems.length > 1 ? 's' : ''} sélectionnée${selectedItems.length > 1 ? 's' : ''} de Google Drive ?`)) return;
@@ -357,8 +361,9 @@ export default function DriveEvidencePanel({
         <span className="text-xs text-slate-500">({items.length}/10 · Google Drive)</span>
       </div>
       <p className="mt-1 text-xs text-slate-500">Les photos sont stockées dans le Drive de l’entreprise; seules leurs métadonnées sont conservées dans QMS.</p>
+      {readOnly && <p className="mt-2 text-xs text-slate-600">Plan archivé : les preuves sont consultables, mais ne peuvent pas être modifiées.</p>}
       {error && <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+      {!readOnly && <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
           <label htmlFor={`evidence-caption-${recordId}`} className="mb-1 block text-xs font-medium text-slate-600">Légende (facultative)</label>
           <input
@@ -409,7 +414,7 @@ export default function DriveEvidencePanel({
             aria-label="Choisir une photo de preuve"
           />
         </div>
-      </div>
+      </div>}
       {loading ? (
         <p className="mt-4 text-sm text-slate-500">Chargement des photos…</p>
       ) : items.length === 0 ? (
@@ -439,7 +444,7 @@ export default function DriveEvidencePanel({
               </div>
             </div>
           )}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          {!readOnly && <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-600" aria-live="polite">
               {selectedIds.size > 0 ? `${selectedIds.size} photo${selectedIds.size > 1 ? 's' : ''} sélectionnée${selectedIds.size > 1 ? 's' : ''}` : 'Sélectionnez des photos pour les supprimer en lot.'}
             </p>
@@ -456,7 +461,7 @@ export default function DriveEvidencePanel({
                 </>
               )}
             </div>
-          </div>
+          </div>}
           <ul className="mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
           {items.map((item) => (
             <EvidencePhotoCard
@@ -464,7 +469,7 @@ export default function DriveEvidencePanel({
               item={item}
               moduleKey={moduleKey}
               recordId={recordId}
-              canDelete={item.uploaded_by === currentUser?.id || currentUser?.role === 'admin'}
+              canDelete={!readOnly && (item.uploaded_by === currentUser?.id || currentUser?.role === 'admin')}
               selected={selectedIds.has(item.id)}
               onToggleSelection={togglePhotoSelection}
               exportSelectionEnabled={exportSelectionEnabled}

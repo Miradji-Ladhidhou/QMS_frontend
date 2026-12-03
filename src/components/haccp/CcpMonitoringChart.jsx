@@ -85,6 +85,7 @@ export default function CcpMonitoringChart({ ccp, refreshKey, showAlert = true }
           ))}
         </div>
       </div>
+      <p className="mt-2 text-xs text-slate-500">Les statistiques et la courbe couvrent les {days} derniers jours. L’historique ci-dessous peut contenir des relevés plus anciens.</p>
 
       {summary.repeated_deviation && showAlert && (
         <p className="mt-3 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
