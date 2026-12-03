@@ -14,6 +14,7 @@ import {
   Circle,
   ClipboardCheck,
   ClipboardList,
+  Clock,
   Filter,
   FileText,
   Folder,
@@ -47,6 +48,7 @@ import BulkMoveCategoryModal from '../components/BulkMoveCategoryModal.jsx';
 import ExportMenu from '../components/ExportMenu.jsx';
 import PageGuide from '../components/PageGuide.jsx';
 import ShareRecordPanel from '../components/ShareRecordPanel.jsx';
+import CalendarFeedPanel from '../components/CalendarFeedPanel.jsx';
 
 // pdca : le backend agrège aussi les projets PDCA à échéance dans le planning (voir
 // fetchPdcaItems, services/planningItems.js) — bug réel constaté en production (crash de toute
@@ -119,13 +121,15 @@ function canDeleteTask(task, currentUser) {
   return isManagerRole(currentUser.role) || task.created_by === currentUser.id;
 }
 
-function TaskFormModal({ task, users, employees, categories, onClose, onSaved }) {
+function TaskFormModal({ task, initialDueDate, timezone, users, employees, categories, onClose, onSaved }) {
   const isEditing = Boolean(task);
   const initialSource = task?.assigned_to ? 'user' : task?.assigned_employee_id ? 'employee' : 'none';
 
   const [title, setTitle] = useState(task?.title || '');
   const [description, setDescription] = useState(task?.description || '');
-  const [dueDate, setDueDate] = useState(task?.due_date || new Date().toISOString().slice(0, 10));
+  const [dueDate, setDueDate] = useState(task?.due_date || initialDueDate || formatIsoDate(new Date()));
+  const [startTime, setStartTime] = useState(task?.start_time?.slice(0, 5) || '');
+  const [durationMinutes, setDurationMinutes] = useState(task?.duration_minutes || 60);
   const [source, setSource] = useState(initialSource);
   const [personId, setPersonId] = useState(task?.assigned_to || task?.assigned_employee_id || '');
   const [categoryId, setCategoryId] = useState(task?.category_id || '');
@@ -199,6 +203,8 @@ function TaskFormModal({ task, users, employees, categories, onClose, onSaved })
             checklist,
             recurrence,
             recurrence_interval: recurrenceInterval,
+            start_time: startTime || null,
+            duration_minutes: startTime ? Number(durationMinutes) : null,
             ...assignment,
           })
         : await api.post('/tasks', {
@@ -210,6 +216,8 @@ function TaskFormModal({ task, users, employees, categories, onClose, onSaved })
             checklist,
             recurrence,
             recurrence_interval: recurrenceInterval,
+            start_time: startTime || null,
+            duration_minutes: startTime ? Number(durationMinutes) : null,
             ...assignment,
           });
     } catch (err) {
@@ -247,6 +255,34 @@ function TaskFormModal({ task, users, employees, categories, onClose, onSaved })
               onChange={(e) => setTitle(e.target.value)}
               className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
             />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Heure de début (facultative)</label>
+              <input
+                type="time"
+                value={startTime}
+                onChange={(event) => setStartTime(event.target.value)}
+                className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+              />
+              <p className="mt-1 text-xs text-slate-500">Fuseau de l’entreprise : {timezone || 'UTC'}</p>
+            </div>
+            {startTime && (
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Durée (minutes)</label>
+                <input
+                  type="number"
+                  min="5"
+                  max="1440"
+                  step="5"
+                  required
+                  value={durationMinutes}
+                  onChange={(event) => setDurationMinutes(Number(event.target.value) || 60)}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                />
+              </div>
+            )}
           </div>
 
           <div>
@@ -591,13 +627,23 @@ function getMonthCells(year, month) {
   return cells;
 }
 
+function getWeekDays(date) {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(monday);
+    day.setDate(monday.getDate() + index);
+    return day;
+  });
+}
+
 // La checklist n'était visible que comme un badge "2/5" figé sur la carte : la seule façon de
 // cocher une étape était d'ouvrir "Modifier" (formulaire complet) puis d'enregistrer — pour un
 // geste aussi fréquent que cocher une étape, c'est ce qui la rendait "incompréhensible" (aucune
 // interaction directe visible depuis la liste). Le badge devient un bouton qui déplie le détail
 // de la checklist directement sur la carte, chaque étape cochable en un clic (PATCH
 // /tasks/:id { checklist } uniquement, pas besoin d'ouvrir le formulaire).
-function PlanningItemCard({ item, currentUser, selected, onToggleSelect, onMarkDone, onToggleChecklistItem, onAddChecklistItem, onEdit, onDelete, spacious = false }) {
+function PlanningItemCard({ item, currentUser, selected, onToggleSelect, onMarkDone, onToggleChecklistItem, onAddChecklistItem, onEdit, onDelete, onReschedule, spacious = false }) {
   const config = TYPE_CONFIG[item.type];
   const Icon = config.icon;
   const isTask = item.type === 'task';
@@ -624,7 +670,13 @@ function PlanningItemCard({ item, currentUser, selected, onToggleSelect, onMarkD
 
   const content = (
     <div
-      className={`rounded-xl border bg-white shadow-sm ${item.is_overdue ? 'border-red-200' : 'border-slate-200'} ${
+      draggable={isTask && editable && !item.done && Boolean(onReschedule)}
+      onDragStart={(event) => {
+        if (!isTask || !editable || item.done || !onReschedule) return;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', item.id);
+      }}
+      className={`rounded-xl border bg-white shadow-sm ${isTask && editable && !item.done && onReschedule ? 'cursor-grab active:cursor-grabbing' : ''} ${item.is_overdue ? 'border-red-200' : 'border-slate-200'} ${
         priorityBorder ? `border-l-4 ${priorityBorder}` : ''
       }`}
     >
@@ -659,7 +711,16 @@ function PlanningItemCard({ item, currentUser, selected, onToggleSelect, onMarkD
       )}
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-slate-900">{item.title}</p>
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="truncate text-sm font-medium text-slate-900">{item.title}</p>
+          {isTask && item.start_time && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500" title="Heure et durée">
+              <Clock size={12} />
+              {item.start_time.slice(0, 5)}
+              {item.duration_minutes ? ` · ${item.duration_minutes} min` : ''}
+            </span>
+          )}
+        </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
           <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium ${config.className}`}>
             {config.label}
@@ -985,6 +1046,108 @@ function CalendarView({ year, month, grouped, onPrevMonth, onNextMonth, onToday,
   );
 }
 
+function WeekView({ date, grouped, onPrevWeek, onNextWeek, onToday, onCreateTask, onReschedule, ...cardProps }) {
+  const days = getWeekDays(date);
+  const firstDay = days[0].toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const lastDay = days[6].toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const [dragOverDate, setDragOverDate] = useState('');
+
+  return (
+    <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Planning de la semaine">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onPrevWeek} aria-label="Semaine précédente" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100">
+            <ChevronLeft size={18} />
+          </button>
+          <h2 className="text-sm font-semibold capitalize text-slate-900">{firstDay} – {lastDay}</h2>
+          <button type="button" onClick={onNextWeek} aria-label="Semaine suivante" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100">
+            <ChevronRight size={18} />
+          </button>
+          <button type="button" onClick={onToday} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
+            Aujourd'hui
+          </button>
+        </div>
+        <p className="text-xs text-slate-500">Glissez une tâche vers un autre jour pour changer son échéance.</p>
+      </div>
+
+      <div className="overflow-x-auto pb-2">
+        <div className="grid min-w-[980px] grid-cols-7 gap-2">
+          {days.map((day) => {
+            const iso = formatIsoDate(day);
+            const dayItems = grouped[iso] || [];
+            const isToday = iso === formatIsoDate(new Date());
+            const isDropTarget = dragOverDate === iso;
+            return (
+              <div
+                key={iso}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                }}
+                onDragEnter={(event) => {
+                  event.preventDefault();
+                  setDragOverDate(iso);
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setDragOverDate('');
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragOverDate('');
+                  const taskId = event.dataTransfer.getData('text/plain');
+                  if (taskId) onReschedule(taskId, iso);
+                }}
+                className={`flex min-h-56 flex-col rounded-lg border p-2 transition-colors ${
+                  isDropTarget ? 'border-primary bg-primary/5' : isToday ? 'border-primary/40 bg-slate-50' : 'border-slate-200'
+                }`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-1 border-b border-slate-200 pb-2">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-500">
+                      {day.toLocaleDateString('fr-FR', { weekday: 'short' })}
+                    </p>
+                    <p className={`text-sm font-semibold ${isToday ? 'text-primary' : 'text-slate-800'}`}>
+                      {day.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onCreateTask(iso)}
+                    aria-label={`Créer une tâche le ${day.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}
+                    title="Créer une tâche ce jour"
+                    className="rounded-md p-1.5 text-slate-400 hover:bg-white hover:text-primary"
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
+                <div className="flex flex-1 flex-col gap-2">
+                  {dayItems.map((item) => (
+                    <PlanningItemCard
+                      key={`${item.type}-${item.id}`}
+                      item={item}
+                      {...cardProps}
+                      onReschedule={onReschedule}
+                    />
+                  ))}
+                  {dayItems.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onCreateTask(iso)}
+                      className="flex flex-1 items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400 hover:border-primary/40 hover:text-primary"
+                    >
+                      + Ajouter une tâche
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function Planning() {
   const currentUser = useCurrentUser();
   const tenant = useTenant();
@@ -1003,6 +1166,7 @@ export default function Planning() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [newTaskDate, setNewTaskDate] = useState(() => formatIsoDate(new Date()));
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingXlsx, setExportingXlsx] = useState(false);
@@ -1029,6 +1193,11 @@ export default function Planning() {
     setTypeFilter((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
   }
 
+  function openNewTask(date = formatIsoDate(new Date())) {
+    setNewTaskDate(date);
+    setIsNewModalOpen(true);
+  }
+
   function toggleTypeFolder(type) {
     setExpandedTypeFolders((prev) => {
       const next = new Set(prev);
@@ -1053,6 +1222,8 @@ export default function Planning() {
         id: task.id,
         title: task.title,
         date: task.due_date,
+        start_time: task.start_time,
+        duration_minutes: task.duration_minutes,
         link: '/planning',
         created_by: task.created_by,
         assigned_to: task.assigned_to,
@@ -1204,6 +1375,26 @@ export default function Planning() {
     }
   }
 
+  async function handleRescheduleTask(taskId, nextDate) {
+    const task = items.find((item) => item.type === 'task' && item.id === taskId);
+    if (!task || !canEditTask(task, currentUser) || task.date === nextDate) return;
+
+    setItems((prev) =>
+      prev.map((item) =>
+        item.type === 'task' && item.id === taskId
+          ? { ...item, date: nextDate, is_overdue: nextDate < formatIsoDate(new Date()) }
+          : item
+      )
+    );
+    setTasks((prev) => prev.map((item) => (item.id === taskId ? { ...item, due_date: nextDate } : item)));
+    try {
+      await api.patch(`/tasks/${taskId}`, { due_date: nextDate });
+    } catch (err) {
+      setError(err.response?.data?.error || "Impossible de déplacer l'échéance de cette tâche.");
+      await loadPlanning(selectedServiceIds);
+    }
+  }
+
   // Coche/décoche une étape ou en ajoute une nouvelle directement depuis la carte (voir
   // PlanningItemCard) — un simple PATCH ne portant que sur checklist, jamais besoin d'ouvrir le
   // formulaire complet pour ces gestes fréquents. Optimiste comme handleMarkDone : la carte
@@ -1304,15 +1495,17 @@ export default function Planning() {
     const columns = [
       { key: 'date', label: 'Date', width: 0.11 },
       { key: 'type', label: 'Type', width: 0.13 },
-      { key: 'title', label: 'Titre', width: 0.28 },
+      { key: 'title', label: 'Titre', width: 0.24 },
+      { key: 'time', label: 'Horaire', width: 0.12 },
       { key: 'overdue', label: 'En retard', width: 0.1 },
-      { key: 'checklist', label: 'Checklist', width: 0.25 },
-      { key: 'link', label: 'Lien', width: 0.13 },
+      { key: 'checklist', label: 'Checklist', width: 0.22 },
+      { key: 'link', label: 'Lien', width: 0.08 },
     ];
     const rows = source.map((item) => ({
       date: item.date,
       type: TYPE_CONFIG[item.type].label,
       title: item.title,
+      time: item.start_time ? `${item.start_time.slice(0, 5)} (${item.duration_minutes || 60} min)` : '',
       overdue: item.is_overdue ? 'Oui' : 'Non',
       // Une tâche seulement (checklist n'existe pas sur les autres types d'élément du
       // planning) — chaque étape préfixée ☑/☐ pour que l'état coché reste visible même dans
@@ -1405,7 +1598,7 @@ export default function Planning() {
           />
           <button
             type="button"
-            onClick={() => setIsNewModalOpen(true)}
+            onClick={() => openNewTask()}
             className="flex flex-1 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-700 sm:flex-none"
           >
             <Plus size={18} />
@@ -1429,6 +1622,7 @@ export default function Planning() {
       )}
 
       {!loading && <PlanningSummary items={items} />}
+      {!loading && <CalendarFeedPanel />}
 
       {/* Un seul panneau de filtres (recherche, service, type, retard, assigné) plutôt que deux
           cartes empilées répétant chacune un en-tête "Filtre" — sous-sections labellisées pour
@@ -1611,6 +1805,16 @@ export default function Planning() {
             <Calendar size={16} />
             Calendrier
           </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('week')}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors sm:flex-none ${
+              viewMode === 'week' ? 'border-primary bg-primary/5 text-primary' : 'border-slate-300 text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <CalendarDays size={16} />
+            Semaine
+          </button>
         </div>
       </div>
 
@@ -1750,6 +1954,24 @@ export default function Planning() {
             )}
           </div>
         </>
+      ) : viewMode === 'week' ? (
+        <WeekView
+          date={calendarDate}
+          grouped={grouped}
+          onPrevWeek={() => setCalendarDate((day) => new Date(day.getFullYear(), day.getMonth(), day.getDate() - 7))}
+          onNextWeek={() => setCalendarDate((day) => new Date(day.getFullYear(), day.getMonth(), day.getDate() + 7))}
+          onToday={() => setCalendarDate(new Date())}
+          onCreateTask={(date) => openNewTask(date)}
+          onReschedule={handleRescheduleTask}
+          currentUser={currentUser}
+          selected={false}
+          onToggleSelect={() => {}}
+          onMarkDone={handleMarkDone}
+          onToggleChecklistItem={handleToggleChecklistItem}
+          onAddChecklistItem={handleAddChecklistItem}
+          onEdit={setEditingTaskId}
+          onDelete={handleDeleteTask}
+        />
       ) : filteredItems.length === 0 ? (
         <p className="mt-6 text-sm text-slate-500">Rien à venir pour l'instant.</p>
       ) : groupBy === 'type' ? (
@@ -1851,6 +2073,8 @@ export default function Planning() {
 
       {isNewModalOpen && (
         <TaskFormModal
+          initialDueDate={newTaskDate}
+          timezone={tenant?.timezone}
           users={users}
           employees={employees}
           categories={taskCategories}
@@ -1862,6 +2086,7 @@ export default function Planning() {
       {editingTask && (
         <TaskFormModal
           task={editingTask}
+          timezone={tenant?.timezone}
           users={users}
           employees={employees}
           categories={taskCategories}

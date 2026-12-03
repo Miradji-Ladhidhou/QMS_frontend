@@ -86,6 +86,23 @@ export default function NotificationPreferences() {
       </ul>
 
       <div className="mt-5 border-t border-slate-100 pt-4">
+        <label className="mb-1 block text-sm font-medium text-slate-700">Rappel des tâches avant l’échéance</label>
+        <p className="mb-2 text-sm text-slate-500">Les tâches assignées vous sont rappelées au plus une fois par jour à partir de ce délai.</p>
+        <select
+          value={prefs.task_reminder_days}
+          disabled={savingField === 'task_reminder_days'}
+          onChange={(e) => updatePreference('task_reminder_days', Number(e.target.value))}
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary sm:max-w-xs"
+        >
+          {[0, 1, 3, 7, 14, 30].map((days) => (
+            <option key={days} value={days}>
+              {days === 0 ? 'À l’échéance et en retard' : `${days} jour${days > 1 ? 's' : ''} avant`}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="mt-5 border-t border-slate-100 pt-4">
         <label className="mb-1 block text-sm font-medium text-slate-700">Fréquence des résumés</label>
         <select
           value={prefs.digest_frequency}
