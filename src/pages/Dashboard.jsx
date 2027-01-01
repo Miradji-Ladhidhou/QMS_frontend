@@ -319,7 +319,7 @@ function ActionCenter({ stats, overdueItems, users, loading }) {
   );
 }
 
-function QualityHealthPanel({ stats, visibleMenuKeys, isMember }) {
+function QualityHealthPanel({ stats, overdueItems, visibleMenuKeys, isMember }) {
   const moduleVisible = (key) => !visibleMenuKeys || visibleMenuKeys.includes(key);
   const critical =
     (stats.overdue.total > 0 ? 1 : 0) +
@@ -329,15 +329,48 @@ function QualityHealthPanel({ stats, visibleMenuKeys, isMember }) {
     (moduleVisible('risks') && stats.risks.overdue > 0 ? 1 : 0) +
     (!isMember && moduleVisible('haccp') && (stats.haccp.overdue_ccps > 0 || stats.haccp.deviating_ccps > 0) ? 1 : 0);
 
+  const overdueLinks = (overdueItems || []).slice(0, 4).map((item) => ({
+    id: `${item.type}-${item.id}`,
+    label: item.title,
+    detail: DUE_MODULE_LABELS[item.type] || item.type,
+    to: item.link,
+  }));
+  const kpiLinks = !isMember && moduleVisible('kpis')
+    ? (stats.kpis.preview || []).map((kpi) => ({
+        id: `kpi-${kpi.id}`,
+        label: kpi.name,
+        detail: 'KPI hors cible',
+        to: `/kpis/${kpi.id}`,
+      }))
+    : [];
+  const haccpLinks = !isMember && moduleVisible('haccp')
+    ? [
+        ...(stats.haccp.overdue_ccps > 0 ? [{
+          id: 'haccp-overdue',
+          label: `${stats.haccp.overdue_ccps} relevé${stats.haccp.overdue_ccps > 1 ? 's' : ''} HACCP en retard`,
+          detail: 'Surveillance HACCP',
+          to: '/haccp',
+        }] : []),
+        ...(stats.haccp.deviating_ccps > 0 ? [{
+          id: 'haccp-deviation',
+          label: `${stats.haccp.deviating_ccps} CCP en dérive`,
+          detail: 'Surveillance HACCP',
+          to: '/haccp',
+        }] : []),
+      ]
+    : [];
+  const attentionLinks = [...overdueLinks, ...kpiLinks, ...haccpLinks].slice(0, 5);
   const status = critical > 0
-    ? { label: 'Action requise', detail: `${critical} point${critical > 1 ? 's' : ''} nécessitant une attention`, tone: 'text-red-700', bg: 'bg-red-50', dot: 'bg-red-500' }
+    ? {
+        label: 'Action requise',
+        detail: attentionLinks.length > 0
+          ? `${attentionLinks.length} élément${attentionLinks.length > 1 ? 's' : ''} à traiter`
+          : `${critical} point${critical > 1 ? 's' : ''} nécessitant une attention`,
+        tone: 'text-red-700',
+        bg: 'bg-red-50',
+        dot: 'bg-red-500',
+      }
     : { label: 'Sous contrôle', detail: 'Aucun signal critique détecté', tone: 'text-emerald-700', bg: 'bg-emerald-50', dot: 'bg-emerald-500' };
-
-  const indicators = [
-    { label: 'Retards', value: stats.overdue.total, to: '/planning?overdue=1', critical: stats.overdue.total > 0, visible: true },
-    { label: 'KPI hors cible', value: stats.kpis.off_target, to: '/kpis', critical: stats.kpis.off_target > 0, visible: !isMember && moduleVisible('kpis') },
-    { label: 'Audits en retard', value: stats.audits.overdue, to: '/audits', critical: stats.audits.overdue > 0, visible: moduleVisible('audits') },
-  ].filter((indicator) => indicator.visible);
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -349,17 +382,22 @@ function QualityHealthPanel({ stats, visibleMenuKeys, isMember }) {
           <p className="mt-0.5 text-xs text-slate-600">{status.detail}</p>
         </div>
       </div>
-      <div className="mt-4 divide-y divide-slate-100">
-        {indicators.map((indicator) => (
-          <Link key={indicator.label} to={indicator.to} className="flex items-center justify-between py-3 text-sm hover:text-primary">
-            <span className="flex items-center gap-2 text-slate-600">
-              <span className={`h-2 w-2 rounded-full ${indicator.critical ? 'bg-red-500' : 'bg-emerald-500'}`} />
-              {indicator.label}
-            </span>
-            <span className="font-semibold text-slate-900">{indicator.value}</span>
-          </Link>
-        ))}
-      </div>
+      {attentionLinks.length > 0 ? (
+        <div className="mt-3 divide-y divide-slate-100">
+          {attentionLinks.map((item) => (
+            <Link key={item.id} to={item.to} className="flex items-center gap-3 py-3 hover:text-primary">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-800">{item.label}</span>
+                <span className="block text-xs text-slate-500">{item.detail}</span>
+              </span>
+              <span className="shrink-0 text-xs font-semibold text-slate-400">Ouvrir</span>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-4 text-sm text-slate-500">Aucun élément précis à traiter.</p>
+      )}
     </section>
   );
 }
@@ -402,13 +440,13 @@ function CapaStatusChart({ stats }) {
           </div>
           <div className="space-y-2">
             {data.map((item) => (
-              <div key={item.name} className="flex items-center justify-between gap-3 text-sm">
+              <Link key={item.name} to="/capas" className="flex items-center justify-between gap-3 text-sm hover:text-primary">
                 <span className="flex items-center gap-2 text-slate-600">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                   {item.name}
                 </span>
                 <span className="font-semibold text-slate-900">{item.value}</span>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -728,7 +766,7 @@ export default function Dashboard() {
         {stats && (
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(260px,.45fr)]">
             <ActionCenter stats={stats} overdueItems={overdueItems} users={users} loading={loading} />
-            <QualityHealthPanel stats={stats} visibleMenuKeys={visibleMenuKeys} isMember={isMember} />
+            <QualityHealthPanel stats={stats} overdueItems={overdueItems} visibleMenuKeys={visibleMenuKeys} isMember={isMember} />
           </div>
         )}
 
