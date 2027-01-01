@@ -541,7 +541,7 @@ function getDaysOverdue(dateStr) {
 // en-dessous serait déroutant (deux nombres qui se répondent l'un l'autre plutôt qu'un vrai
 // point de repère stable). Donne un vrai aperçu d'ensemble avant de plonger dans le détail —
 // la page ne se résumait jusqu'ici qu'à une longue liste filtrable, sans vision globale.
-function PlanningSummary({ items }) {
+function PlanningSummary({ items, overdueOnly, onQuickFilter }) {
   const today = formatIsoDate(new Date());
   const weekEnd = formatIsoDate(new Date(Date.now() + 6 * 24 * 60 * 60 * 1000));
 
@@ -550,21 +550,93 @@ function PlanningSummary({ items }) {
   const dueThisWeek = items.filter((item) => item.date >= today && item.date <= weekEnd).length;
 
   const stats = [
-    { label: 'En retard', value: overdue, tone: overdue > 0 ? 'text-red-600' : 'text-slate-900' },
-    { label: "Aujourd'hui", value: dueToday, tone: 'text-slate-900' },
-    { label: 'Cette semaine', value: dueThisWeek, tone: 'text-slate-900' },
-    { label: 'Total', value: items.length, tone: 'text-slate-900' },
+    { key: 'overdue', label: 'En retard', value: overdue, tone: overdue > 0 ? 'text-red-700' : 'text-slate-900', active: overdueOnly, bg: overdue > 0 ? 'border-red-200 bg-red-50/40' : '' },
+    { key: 'today', label: "Aujourd'hui", value: dueToday, tone: 'text-slate-950', active: false, bg: '' },
+    { key: 'week', label: 'Cette semaine', value: dueThisWeek, tone: 'text-slate-950', active: false, bg: '' },
+    { key: 'all', label: 'Au total', value: items.length, tone: 'text-slate-950', active: false, bg: '' },
   ];
 
   return (
-    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {stats.map((stat) => (
-        <div key={stat.label} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
-          <p className={`text-2xl font-semibold tabular-nums ${stat.tone}`}>{stat.value}</p>
-          <p className="mt-0.5 text-xs font-medium text-slate-500">{stat.label}</p>
-        </div>
+        <button
+          key={stat.key}
+          type="button"
+          onClick={() => onQuickFilter(stat.key)}
+          className={`rounded-2xl border p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${
+            stat.active ? 'border-red-300 ring-2 ring-red-100' : 'border-slate-200'
+          } ${stat.bg || 'bg-white'}`}
+        >
+          <p className={`text-3xl font-bold tabular-nums ${stat.tone}`}>{stat.value}</p>
+          <p className="mt-1 text-xs font-semibold text-slate-500">{stat.label}</p>
+        </button>
       ))}
     </div>
+  );
+}
+
+function PriorityPlanningStrip({ items, users }) {
+  const today = formatIsoDate(new Date());
+  const urgentItems = [...items]
+    .filter((item) => item.is_overdue || item.date >= today)
+    .sort((a, b) => {
+      if (a.is_overdue !== b.is_overdue) return a.is_overdue ? -1 : 1;
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return a.title.localeCompare(b.title, 'fr');
+    })
+    .slice(0, 4);
+
+  if (urgentItems.length === 0) {
+    return (
+      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+        <CheckCircle2 size={20} className="shrink-0 text-emerald-700" />
+        <div>
+          <p className="text-sm font-semibold text-emerald-900">Aucune urgence à afficher</p>
+          <p className="text-xs text-slate-600">Les prochaines échéances sont à jour.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">À traiter en priorité</p>
+          <p className="mt-0.5 text-xs text-slate-500">Les retards puis les prochaines échéances</p>
+        </div>
+        <Link to="/planning?overdue=1" className="text-xs font-semibold text-primary hover:underline">
+          Voir les retards
+        </Link>
+      </div>
+      <div className="mt-3 grid gap-2 md:grid-cols-2">
+        {urgentItems.map((item) => {
+          const config = TYPE_CONFIG[item.type];
+          const assignee = users.find((user) => user.id === (item.assignee_id || item.assigned_to));
+          const Icon = config?.icon || ClipboardList;
+          return (
+            <Link
+              key={`${item.type}-${item.id}`}
+              to={item.link || '/planning'}
+              className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 transition-colors hover:border-primary/40 hover:bg-slate-50"
+            >
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${config?.className || 'bg-slate-100 text-slate-700'}`}>
+                <Icon size={16} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-slate-800">{item.title}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">
+                  {config?.label || item.type}{assignee ? ` · ${assignee.full_name}` : ''}
+                </span>
+              </span>
+              <span className={`shrink-0 text-xs font-semibold ${item.is_overdue ? 'text-red-700' : 'text-slate-500'}`}>
+                {item.is_overdue ? 'En retard' : item.date.slice(0, 10).split('-').reverse().join('/')}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -1193,6 +1265,24 @@ export default function Planning() {
     setTypeFilter((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
   }
 
+  function handleQuickFilter(filter) {
+    setTypeFilter([]);
+    setAssigneeFilter('');
+    setSearchText('');
+    setOverdueOnly(filter === 'overdue');
+    setShowDoneTasks(false);
+
+    if (filter === 'today') {
+      setViewMode('calendar');
+      setCalendarDate(new Date());
+      setSelectedCalendarDate(formatIsoDate(new Date()));
+    } else if (filter === 'week') {
+      setViewMode('week');
+    } else if (filter === 'all') {
+      setViewMode('list');
+    }
+  }
+
   function openNewTask(date = formatIsoDate(new Date())) {
     setNewTaskDate(date);
     setIsNewModalOpen(true);
@@ -1583,7 +1673,10 @@ export default function Planning() {
   return (
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">Planning</h1>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Organisation</p>
+          <h1 className="mt-1 text-xl font-semibold text-slate-950 sm:text-2xl">Planning</h1>
+        </div>
         <div className="flex flex-wrap gap-2">
           <ExportMenu
             disabled={filteredItems.length === 0}
@@ -1621,7 +1714,12 @@ export default function Planning() {
         <p className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{driveSuccess}</p>
       )}
 
-      {!loading && <PlanningSummary items={items} />}
+      {!loading && (
+        <>
+          <PlanningSummary items={items} overdueOnly={overdueOnly} onQuickFilter={handleQuickFilter} />
+          <PriorityPlanningStrip items={items} users={users} />
+        </>
+      )}
       {!loading && <CalendarFeedPanel />}
 
       {/* Un seul panneau de filtres (recherche, service, type, retard, assigné) plutôt que deux
