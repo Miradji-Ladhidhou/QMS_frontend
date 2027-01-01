@@ -16,6 +16,18 @@ import {
   Truck,
   Users2,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { api } from '../lib/api.js';
 import { useCurrentUser } from '../lib/useCurrentUser.js';
 import { useMenuVisibility } from '../lib/useMenuVisibility.js';
@@ -208,6 +220,240 @@ function KpiPreviewRow({ kpi }) {
   );
 }
 
+function TrendBadge({ trend, negativeIsImprovement = false }) {
+  if (trend === null || trend === undefined || trend === 0) return null;
+  const improvement = negativeIsImprovement ? trend < 0 : trend > 0;
+  return (
+    <span className={`mt-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
+      improvement ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+    }`}>
+      {trend > 0 ? '+' : ''}{trend} sur 30 jours
+    </span>
+  );
+}
+
+function ExecutiveCard({ icon: Icon, label, value, detail, to, trend, negativeIsImprovement = false, tone = 'slate' }) {
+  const toneClasses = {
+    slate: 'bg-slate-100 text-slate-700',
+    blue: 'bg-blue-50 text-blue-700',
+    amber: 'bg-amber-50 text-amber-700',
+    red: 'bg-red-50 text-red-700',
+  };
+  return (
+    <Link to={to} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium text-slate-500">{label}</p>
+          <p className="mt-1 text-3xl font-bold tracking-tight text-slate-950">{value}</p>
+        </div>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${toneClasses[tone]}`}>
+          <Icon size={20} />
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">{detail}</p>
+      <TrendBadge trend={trend} negativeIsImprovement={negativeIsImprovement} />
+    </Link>
+  );
+}
+
+function ActionCenter({ stats, overdueItems, users, loading }) {
+  if (loading || !stats) {
+    return (
+      <section className="h-[230px] animate-pulse rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="h-5 w-40 rounded bg-slate-200" />
+        <div className="mt-5 space-y-3">
+          {[0, 1, 2].map((key) => <div key={key} className="h-10 rounded bg-slate-100" />)}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">À traiter maintenant</p>
+          <p className="mt-1 text-xs text-slate-500">Échéances dépassées et priorités immédiates</p>
+        </div>
+        <Link to="/planning?overdue=1" className="shrink-0 text-xs font-semibold text-primary hover:underline">
+          Voir le planning
+        </Link>
+      </div>
+
+      {stats.overdue.total === 0 ? (
+        <div className="mt-5 flex min-h-36 items-center gap-4 rounded-xl border border-emerald-100 bg-emerald-50 px-5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <CheckCircle2 size={24} />
+          </div>
+          <div>
+            <p className="font-semibold text-emerald-900">Aucune échéance en retard</p>
+            <p className="mt-1 text-sm text-slate-600">Tous les outils sont à jour selon le périmètre affiché.</p>
+          </div>
+        </div>
+      ) : overdueItems?.length ? (
+        <ul className="mt-3 divide-y divide-slate-100">
+          {overdueItems.slice(0, 4).map((item) => {
+            const assignee = users.find((user) => user.id === (item.assignee_id || item.assigned_to));
+            return (
+              <li key={`${item.type}-${item.id}`}>
+                <Link to={item.link} className="grid grid-cols-[92px_minmax(0,1fr)_76px] items-center gap-3 py-3 text-sm hover:text-primary">
+                  <span className="text-xs font-semibold text-slate-500">{DUE_MODULE_LABELS[item.type] || item.type}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-slate-800">{item.title}</span>
+                    {assignee && <span className="block truncate text-xs text-slate-500">{assignee.full_name}</span>}
+                  </span>
+                  <time dateTime={item.date} className="text-right text-xs font-semibold text-red-700">
+                    {item.date?.slice(0, 10).split('-').reverse().join('/')}
+                  </time>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mt-5 rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+          Chargement du détail des échéances…
+        </p>
+      )}
+    </section>
+  );
+}
+
+function QualityHealthPanel({ stats, visibleMenuKeys, isMember }) {
+  const moduleVisible = (key) => !visibleMenuKeys || visibleMenuKeys.includes(key);
+  const critical =
+    (stats.overdue.total > 0 ? 1 : 0) +
+    (!isMember && moduleVisible('kpis') && stats.kpis.off_target > 0 ? 1 : 0) +
+    (moduleVisible('audits') && stats.audits.overdue > 0 ? 1 : 0) +
+    (moduleVisible('complaints') && stats.complaints.overdue > 0 ? 1 : 0) +
+    (moduleVisible('risks') && stats.risks.overdue > 0 ? 1 : 0) +
+    (!isMember && moduleVisible('haccp') && (stats.haccp.overdue_ccps > 0 || stats.haccp.deviating_ccps > 0) ? 1 : 0);
+
+  const status = critical > 0
+    ? { label: 'Action requise', detail: `${critical} point${critical > 1 ? 's' : ''} nécessitant une attention`, tone: 'text-red-700', bg: 'bg-red-50', dot: 'bg-red-500' }
+    : { label: 'Sous contrôle', detail: 'Aucun signal critique détecté', tone: 'text-emerald-700', bg: 'bg-emerald-50', dot: 'bg-emerald-500' };
+
+  const indicators = [
+    { label: 'Retards', value: stats.overdue.total, to: '/planning?overdue=1', critical: stats.overdue.total > 0, visible: true },
+    { label: 'KPI hors cible', value: stats.kpis.off_target, to: '/kpis', critical: stats.kpis.off_target > 0, visible: !isMember && moduleVisible('kpis') },
+    { label: 'Audits en retard', value: stats.audits.overdue, to: '/audits', critical: stats.audits.overdue > 0, visible: moduleVisible('audits') },
+  ].filter((indicator) => indicator.visible);
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <p className="text-sm font-semibold text-slate-900">État du SMQ</p>
+      <div className={`mt-4 flex items-center gap-3 rounded-xl px-4 py-4 ${status.bg}`}>
+        <span className={`h-3 w-3 shrink-0 rounded-full ${status.dot}`} />
+        <div>
+          <p className={`font-semibold ${status.tone}`}>{status.label}</p>
+          <p className="mt-0.5 text-xs text-slate-600">{status.detail}</p>
+        </div>
+      </div>
+      <div className="mt-4 divide-y divide-slate-100">
+        {indicators.map((indicator) => (
+          <Link key={indicator.label} to={indicator.to} className="flex items-center justify-between py-3 text-sm hover:text-primary">
+            <span className="flex items-center gap-2 text-slate-600">
+              <span className={`h-2 w-2 rounded-full ${indicator.critical ? 'bg-red-500' : 'bg-emerald-500'}`} />
+              {indicator.label}
+            </span>
+            <span className="font-semibold text-slate-900">{indicator.value}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function CapaStatusChart({ stats }) {
+  const data = [
+    { name: 'Ouvertes', value: stats.capas.open, color: '#2563eb' },
+    { name: 'En cours', value: stats.capas.in_progress, color: '#f59e0b' },
+    { name: 'En retard', value: stats.capas.overdue, color: '#ef4444' },
+    { name: 'Clôturées', value: stats.capas.closed, color: '#10b981' },
+  ].filter((item) => item.value > 0);
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">Répartition des CAPA</p>
+          <p className="mt-1 text-xs text-slate-500">Statut des actions correctives</p>
+        </div>
+        <Link to="/capas" className="text-xs font-semibold text-primary hover:underline">Voir tout</Link>
+      </div>
+      {total === 0 ? (
+        <div className="flex h-64 items-center justify-center text-sm text-slate-500">Aucune CAPA à afficher</div>
+      ) : (
+        <div className="mt-2 grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_180px]">
+          <div className="relative h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={58} outerRadius={88} paddingAngle={3} stroke="none">
+                  {data.map((entry) => <Cell key={entry.name} fill={entry.color} />)}
+                </Pie>
+                <Tooltip formatter={(value, name) => [`${value} CAPA`, name]} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-3xl font-bold text-slate-950">{total}</span>
+              <span className="text-xs text-slate-500">CAPA au total</span>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {data.map((item) => (
+              <div key={item.name} className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex items-center gap-2 text-slate-600">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                  {item.name}
+                </span>
+                <span className="font-semibold text-slate-900">{item.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ModuleLoadChart({ stats, visibleMenuKeys, isMember }) {
+  const moduleVisible = (key) => !visibleMenuKeys || visibleMenuKeys.includes(key);
+  const data = [
+    { name: 'Audits', value: stats.audits.active, color: '#2563eb', visible: moduleVisible('audits') },
+    { name: 'Risques', value: stats.risks.active, color: '#7c3aed', visible: moduleVisible('risks') },
+    { name: 'Réclamations', value: stats.complaints.active, color: '#e11d48', visible: moduleVisible('complaints') },
+    { name: 'Retards', value: stats.overdue.total, color: '#ef4444', visible: true },
+    { name: 'KPI hors cible', value: stats.kpis.off_target, color: '#f59e0b', visible: !isMember && moduleVisible('kpis') },
+  ].filter((item) => item.visible && item.value > 0);
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div>
+        <p className="text-sm font-semibold text-slate-900">Charge qualité actuelle</p>
+        <p className="mt-1 text-xs text-slate-500">Volumes actifs sur les principaux axes</p>
+      </div>
+      {data.length === 0 ? (
+        <div className="flex h-64 items-center justify-center text-sm text-slate-500">Aucune donnée active</div>
+      ) : (
+        <div className="mt-4 h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
+              <CartesianGrid stroke="#e2e8f0" horizontal={false} />
+              <XAxis type="number" allowDecimals={false} tick={{ fill: '#64748b', fontSize: 12 }} axisLine={false} tickLine={false} />
+              <YAxis type="category" dataKey="name" width={96} tick={{ fill: '#475569', fontSize: 12 }} axisLine={false} tickLine={false} />
+              <Tooltip cursor={{ fill: '#f8fafc' }} formatter={(value) => [`${value}`, 'Volume']} />
+              <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={18}>
+                {data.map((entry) => <Cell key={entry.name} fill={entry.color} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Dashboard() {
   const currentUser = useCurrentUser();
   const tenant = useTenant();
@@ -345,13 +591,23 @@ export default function Dashboard() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">Dashboard</h1>
-      <p className="mt-1 text-sm text-slate-500">
-        {currentUser?.full_name ? `Bonjour, ${currentUser.full_name.split(' ')[0]} — ` : ''}
-        {capitalize(new Intl.DateTimeFormat('fr-FR', { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now))}
-        {' · '}
-        {new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' }).format(now)}
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Pilotage qualité</p>
+          <h1 className="mt-1 text-xl font-semibold text-slate-950 sm:text-2xl">Tableau de bord</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {currentUser?.full_name ? `Bonjour, ${currentUser.full_name.split(' ')[0]} · ` : ''}
+            {capitalize(new Intl.DateTimeFormat('fr-FR', { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now))}
+            {' · '}
+            {new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' }).format(now)}
+          </p>
+        </div>
+        {stats && (
+          <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm">
+            Données consolidées
+          </span>
+        )}
+      </div>
 
       {error && (
         <p className="mt-3 flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
@@ -421,247 +677,73 @@ export default function Dashboard() {
         </div>
       )}
 
-      {loading || !stats ? (
-        <div className="mt-4 h-16 animate-pulse rounded-xl border border-slate-200 bg-white" />
-      ) : (
-        <Link
-          to={stats.overdue.total > 0 ? '/planning?overdue=1' : '/planning'}
-          className={`mt-4 flex items-center gap-4 rounded-xl border p-4 shadow-sm transition-colors sm:p-5 ${
-            stats.overdue.total > 0
-              ? 'border-red-200 bg-red-50 hover:bg-red-100'
-              : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100'
-          }`}
-        >
-          <div
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${
-              stats.overdue.total > 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
-            }`}
-          >
-            {stats.overdue.total > 0 ? <AlertTriangle size={22} /> : <CheckCircle2 size={22} />}
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className={`text-2xl font-semibold ${stats.overdue.total > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
-                {stats.overdue.total}
-              </p>
-            </div>
-            <p className="text-sm text-slate-600">
-              {stats.overdue.total > 0
-                ? `Élément${stats.overdue.total > 1 ? 's' : ''} en retard, tous outils confondus — voir le planning`
-                : 'Rien en retard, tous outils confondus'}
-            </p>
-          </div>
-        </Link>
-      )}
+      <section className="mt-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ExecutiveCard
+            icon={AlertTriangle}
+            label="Échéances en retard"
+            value={stats?.overdue.total ?? '—'}
+            detail="Tous outils confondus"
+            to="/planning?overdue=1"
+            trend={stats?.trends?.['overdue.total']}
+            negativeIsImprovement
+            tone={stats?.overdue.total > 0 ? 'red' : 'slate'}
+          />
+          {isModuleVisible('capas') && (
+            <ExecutiveCard
+              icon={ClipboardList}
+              label="Actions actives"
+              value={stats ? stats.capas.open + stats.capas.in_progress : '—'}
+              detail={stats ? `${stats.capas.overdue} en retard · ${stats.capas.closed} clôturée(s)` : 'Chargement'}
+              to="/capas"
+              trend={stats?.trends?.['capas.open']}
+              negativeIsImprovement
+              tone="blue"
+            />
+          )}
+          {isModuleVisible('audits') && (
+            <ExecutiveCard
+              icon={ClipboardCheck}
+              label="Audits en cours"
+              value={stats?.audits.active ?? '—'}
+              detail={stats ? `${stats.audits.overdue} en retard` : 'Chargement'}
+              to="/audits"
+              trend={stats?.trends?.['audits.active']}
+              negativeIsImprovement
+              tone="amber"
+            />
+          )}
+          {isModuleVisible('risks') && (
+            <ExecutiveCard
+              icon={ShieldAlert}
+              label="Risques suivis"
+              value={stats?.risks.active ?? '—'}
+              detail={stats ? `${stats.risks.overdue} en retard` : 'Chargement'}
+              to="/risks"
+              trend={stats?.trends?.['risks.active']}
+              negativeIsImprovement
+              tone="red"
+            />
+          )}
+        </div>
 
-      {stats?.overdue.total > 0 && overdueItems !== null && (
-        <section className="mt-3 rounded-lg border border-slate-200 bg-white px-4 py-3 sm:px-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-slate-900">À traiter en priorité</h2>
-            <Link to="/planning?overdue=1" className="shrink-0 text-xs font-medium text-primary hover:underline">Tous les retards</Link>
+        {stats && (
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(260px,.45fr)]">
+            <ActionCenter stats={stats} overdueItems={overdueItems} users={users} loading={loading} />
+            <QualityHealthPanel stats={stats} visibleMenuKeys={visibleMenuKeys} isMember={isMember} />
           </div>
-          {overdueItems.length > 0 ? (
-            <ul className="mt-2 divide-y divide-slate-100">
-              {overdueItems.map((item) => {
-                const assignee = users.find((user) => user.id === (item.assignee_id || item.assigned_to));
-                return (
-                  <li key={`${item.type}-${item.id}`}>
-                    <Link to={item.link} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm hover:text-primary">
-                      <span className="w-24 shrink-0 text-xs font-medium text-slate-500 sm:w-32">{DUE_MODULE_LABELS[item.type] || item.type}</span>
-                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="min-w-0 break-words font-medium text-slate-800 sm:truncate">{item.title}</span>
-                        {assignee && <span className="text-xs text-slate-500">{assignee.full_name}</span>}
-                      </span>
-                      <time dateTime={item.date} className="shrink-0 text-xs font-medium text-red-700">{item.date?.slice(0, 10).split('-').reverse().join('/')}</time>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : <p className="mt-2 text-sm text-slate-500">Consultez le planning pour le détail des retards.</p>}
-        </section>
-      )}
+        )}
 
-      {isModuleVisible('capas') && (
-        <>
-          <h2 className="mt-6 text-sm font-semibold text-slate-900 sm:text-base">{capaTitle}</h2>
-          <div className={`mt-3 grid grid-cols-2 gap-3 sm:gap-4 ${loading || !stats || showZeroMetrics || capaCards.filter((card) => stats.capas[card.id] !== 0).length > 2 ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}>
-            {loading || !stats
-              ? [0, 1, 2, 3].map((key) => <StatSkeleton key={key} />)
-              : capaCards.filter((card) => showZeroMetrics || stats.capas[card.id] !== 0).map((card) => (
-                  <StatCard key={card.id} {...card} value={stats.capas[card.id]} />
-                ))}
+        {stats && (
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {isModuleVisible('capas') && <CapaStatusChart stats={stats} />}
+            <ModuleLoadChart stats={stats} visibleMenuKeys={visibleMenuKeys} isMember={isMember} />
           </div>
-        </>
-      )}
+        )}
+      </section>
 
       {canFilterByService && <RecentActivityPanel items={recentActivity} />}
 
-      <div className={`mt-6 grid grid-cols-1 items-start gap-4 sm:grid-cols-2 ${isMember ? '' : 'lg:grid-cols-3'}`}>
-        {!isMember &&
-          isModuleVisible('documents') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title="Documents à réviser" to="/documents" value={stats.documents.to_review} showZeroMetrics={showZeroMetrics}>
-              <BigNumber value={stats.documents.to_review} suffix="document(s) à réviser sous 30 jours" />
-            </WidgetCard>
-          ))}
-
-        {isModuleVisible('trainings') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title={trainingsTitle} to="/trainings" value={stats.trainings.to_renew} showZeroMetrics={showZeroMetrics}>
-              <BigNumber value={stats.trainings.to_renew} suffix="formation(s) à renouveler sous 60 jours" />
-            </WidgetCard>
-          ))}
-
-        {!isMember &&
-          isModuleVisible('kpis') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title="KPI hors objectif" to="/kpis" value={stats.kpis.off_target} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <TrendingDown size={20} className={stats.kpis.off_target > 0 ? 'text-red-600' : 'text-slate-300'} />
-                <BigNumber value={stats.kpis.off_target} suffix="indicateur(s) sous l'objectif" />
-              </div>
-              {stats.kpis.preview?.length > 0 && (
-                <div className="mt-2 border-t border-slate-100 pt-1">
-                  <KpiPreviewRow kpi={stats.kpis.preview[0]} />
-                </div>
-              )}
-              {stats.kpis.off_target > 1 && (
-                <p className="text-xs text-slate-500">
-                  + {stats.kpis.off_target - 1} autre{stats.kpis.off_target > 2 ? 's' : ''} indicateur{stats.kpis.off_target > 2 ? 's' : ''} hors objectif
-                </p>
-              )}
-            </WidgetCard>
-          ))}
-
-        {!isMember &&
-          isModuleVisible('haccp') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title="Plans HACCP actifs" to="/haccp" value={stats.haccp.active_plans} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <Thermometer size={20} className="text-slate-300" />
-                <BigNumber value={stats.haccp.active_plans} suffix="plan(s) actif(s)" />
-              </div>
-              {(stats.haccp.overdue_ccps > 0 || stats.haccp.deviating_ccps > 0) && (
-                <p className="mt-2 text-xs font-medium text-red-700">
-                  {stats.haccp.overdue_ccps > 0 && `${stats.haccp.overdue_ccps} relevé(s) en retard`}
-                  {stats.haccp.overdue_ccps > 0 && stats.haccp.deviating_ccps > 0 && ' · '}
-                  {stats.haccp.deviating_ccps > 0 && `${stats.haccp.deviating_ccps} CCP en dérive`}
-                </p>
-              )}
-            </WidgetCard>
-          ))}
-
-        {isModuleVisible('audits') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title={auditsTitle} to="/audits" value={stats.audits.active} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <ClipboardCheck size={20} className="text-slate-300" />
-                <BigNumber value={stats.audits.active} suffix="audit(s) en cours" />
-              </div>
-              <OverdueNote count={stats.audits.overdue} />
-            </WidgetCard>
-          ))}
-
-        {isModuleVisible('complaints') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title={complaintsTitle} to="/complaints" value={stats.complaints.active} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <MessageSquareWarning size={20} className="text-slate-300" />
-                <BigNumber value={stats.complaints.active} suffix="réclamation(s) ouverte(s)" />
-              </div>
-              <OverdueNote count={stats.complaints.overdue} />
-            </WidgetCard>
-          ))}
-
-        {isModuleVisible('risks') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title={risksTitle} to="/risks" value={stats.risks.active} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <ShieldAlert size={20} className="text-slate-300" />
-                <BigNumber value={stats.risks.active} suffix="risque(s) actif(s)" />
-              </div>
-              <OverdueNote count={stats.risks.overdue} />
-            </WidgetCard>
-          ))}
-
-        {!isMember &&
-          isModuleVisible('suppliers') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title="Fournisseurs à évaluer" to="/suppliers" value={stats.suppliers.active} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <Truck size={20} className="text-slate-300" />
-                <BigNumber value={stats.suppliers.active} suffix="évaluation(s) à planifier" />
-              </div>
-              <OverdueNote count={stats.suppliers.overdue} />
-            </WidgetCard>
-          ))}
-
-        {!isMember &&
-          isModuleVisible('management-reviews') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title="Revues de direction à clôturer" to="/management-reviews" value={stats.management_reviews.draft} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <Users2 size={20} className="text-slate-300" />
-                <BigNumber
-                  value={stats.management_reviews.draft}
-                  suffix="revue(s) en attente de clôture"
-                />
-              </div>
-            </WidgetCard>
-          ))}
-
-        {!isMember &&
-          isModuleVisible('accidents') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title="Accidents du travail" to="/accidents" value={stats.accidents.open} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <Siren size={20} className="text-slate-300" />
-                <BigNumber value={stats.accidents.open} suffix="accident(s) ouvert(s)" />
-              </div>
-            </WidgetCard>
-          ))}
-
-        {isModuleVisible('pdca') &&
-          (loading || !stats ? (
-            <WidgetSkeleton />
-          ) : (
-            <WidgetCard title={pdcaTitle} to="/pdca" value={stats.pdca.active} showZeroMetrics={showZeroMetrics}>
-              <div className="flex items-baseline gap-2">
-                <RefreshCw size={20} className="text-slate-300" />
-                <BigNumber value={stats.pdca.active} suffix="projet(s) actif(s)" />
-              </div>
-              <OverdueNote count={stats.pdca.overdue} />
-            </WidgetCard>
-          ))}
-      </div>
-
-      {zeroWidgetCount > 0 && (
-        <button type="button" onClick={() => setShowZeroMetrics((visible) => !visible)} aria-expanded={showZeroMetrics} className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-primary">
-          <ChevronDown size={16} className={`transition-transform ${showZeroMetrics ? 'rotate-180' : ''}`} />
-          {showZeroMetrics ? 'Masquer' : 'Afficher'} {zeroWidgetCount} indicateur{zeroWidgetCount > 1 ? 's' : ''} à zéro
-        </button>
-      )}
 
     </div>
   );
