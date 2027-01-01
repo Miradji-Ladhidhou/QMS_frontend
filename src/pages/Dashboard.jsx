@@ -683,10 +683,8 @@ export default function Dashboard() {
             icon={AlertTriangle}
             label="Échéances en retard"
             value={stats?.overdue.total ?? '—'}
-            detail="Tous outils confondus"
+            detail="À traiter dans le planning"
             to="/planning?overdue=1"
-            trend={stats?.trends?.['overdue.total']}
-            negativeIsImprovement
             tone={stats?.overdue.total > 0 ? 'red' : 'slate'}
           />
           {isModuleVisible('capas') && (
