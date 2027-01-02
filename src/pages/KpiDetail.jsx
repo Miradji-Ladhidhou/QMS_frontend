@@ -5,6 +5,7 @@ import { api } from '../lib/api.js';
 import { useCurrentUser } from '../lib/useCurrentUser.js';
 import { useUsers } from '../lib/useUsers.js';
 import { isManagerRole } from '../lib/roles.js';
+import { resolveSeriesSettings } from '../lib/kpiSeriesSettings.js';
 import {
   BulkRecordModal,
   CopyKpiModal,
@@ -39,13 +40,53 @@ function QuickRecordForm({ kpi, onSaved, onEditExisting }) {
   const [conflict, setConflict] = useState(false);
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [entryMode, setEntryMode] = useState('direct');
+  const [rangeStart, setRangeStart] = useState('');
+  const [rangeEnd, setRangeEnd] = useState('');
   const valueInputRef = useRef(null);
+  const allConfigs = kpi.calculation_configs || [];
+  const valueUnit =
+    configId && allConfigs.length > 1
+      ? resolveSeriesSettings(kpi, allConfigs.find((config) => config.id === configId)).unit
+      : kpi.unit || '';
+  const normalizedUnit = valueUnit
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const rangeUnit = ['heure', 'heures', 'minute', 'minutes', 'jour', 'jours'].includes(normalizedUnit)
+    ? normalizedUnit.replace(/s$/, '')
+    : null;
+  const rangeDiffMilliseconds =
+    rangeStart && rangeEnd ? new Date(rangeEnd).getTime() - new Date(rangeStart).getTime() : null;
+  const rangeValue =
+    rangeDiffMilliseconds === null
+      ? null
+      : rangeUnit === 'minute'
+        ? rangeDiffMilliseconds / (1000 * 60)
+        : rangeUnit === 'jour'
+          ? rangeDiffMilliseconds / (1000 * 60 * 60 * 24)
+          : rangeDiffMilliseconds / (1000 * 60 * 60);
+
+  useEffect(() => {
+    if (entryMode === 'range' && rangeValue !== null && rangeValue >= 0) {
+      setValue(rangeValue.toFixed(2));
+    }
+  }, [entryMode, rangeValue]);
+
+  useEffect(() => {
+    if (!rangeUnit) setEntryMode('direct');
+  }, [rangeUnit]);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
     setConflict(false);
     setSuccess('');
+    if (entryMode === 'range' && (rangeValue === null || rangeValue < 0)) {
+      setError(rangeValue === null ? 'Choisissez un début et une fin pour calculer la durée.' : 'La fin doit être après le début.');
+      return;
+    }
     setSubmitting(true);
     let response;
     try {
@@ -68,6 +109,8 @@ function QuickRecordForm({ kpi, onSaved, onEditExisting }) {
     setSubmitting(false);
     setValue('');
     setComment('');
+    setRangeStart('');
+    setRangeEnd('');
     setSuccess(`Valeur du ${formatDate(response.data.period_date)} enregistrée.`);
     valueInputRef.current?.focus();
     onSaved(response.data);
@@ -152,20 +195,78 @@ function QuickRecordForm({ kpi, onSaved, onEditExisting }) {
           />
         </div>
         <div>
-          <label htmlFor="quick-record-value" className="mb-1 block text-sm font-medium text-slate-700">
-            Valeur {kpi.unit ? <span className="font-normal text-slate-500">({kpi.unit})</span> : null}
-          </label>
-          <input
-            id="quick-record-value"
-            ref={valueInputRef}
-            type="number"
-            step="any"
-            required
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder={kpi.target !== null && kpi.target !== undefined ? `Objectif : ${kpi.target}` : ''}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
-          />
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label htmlFor="quick-record-value" className="block text-sm font-medium text-slate-700">
+              Valeur {valueUnit ? <span className="font-normal text-slate-500">({valueUnit})</span> : null}
+            </label>
+            {rangeUnit && (
+              <div className="flex overflow-hidden rounded-md border border-slate-300 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('direct')}
+                  className={`px-2 py-1 font-medium transition-colors ${
+                    entryMode === 'direct' ? 'bg-primary text-white' : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Directe
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('range')}
+                  className={`px-2 py-1 font-medium transition-colors ${
+                    entryMode === 'range' ? 'bg-primary text-white' : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Plage
+                </button>
+              </div>
+            )}
+          </div>
+          {rangeUnit && entryMode === 'range' ? (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="quick-record-range-start" className="mb-1 block text-xs text-slate-500">Début</label>
+                  <input
+                    id="quick-record-range-start"
+                    type="datetime-local"
+                    value={rangeStart}
+                    onChange={(e) => setRangeStart(e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="quick-record-range-end" className="mb-1 block text-xs text-slate-500">Fin</label>
+                  <input
+                    id="quick-record-range-end"
+                    type="datetime-local"
+                    value={rangeEnd}
+                    onChange={(e) => setRangeEnd(e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
+              <p className={`text-xs ${rangeValue !== null && rangeValue < 0 ? 'text-red-600' : 'text-slate-500'}`}>
+                {rangeValue === null
+                  ? 'Choisissez un début et une fin pour calculer la durée.'
+                  : rangeValue < 0
+                    ? 'La fin doit être après le début.'
+                    : `Durée calculée : ${rangeValue.toFixed(2)} ${valueUnit}`}
+              </p>
+            </div>
+          ) : (
+            <input
+              id="quick-record-value"
+              ref={valueInputRef}
+              type="number"
+              step="any"
+              required
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={kpi.target !== null && kpi.target !== undefined ? `Objectif : ${kpi.target}` : ''}
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          )}
         </div>
         <div>
           <label htmlFor="quick-record-comment" className="mb-1 block text-sm font-medium text-slate-700">
