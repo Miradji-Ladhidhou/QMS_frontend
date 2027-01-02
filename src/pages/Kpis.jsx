@@ -198,7 +198,15 @@ function formatDashboardDate(value) {
   return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
 }
 
-function KpiDashboard({ kpis, statusCounts, canManage, onNewKpi }) {
+function KpiDashboard({ kpis, canManage, onNewKpi, scopeLabel, folderCount }) {
+  const statusCounts = kpis.reduce(
+    (counts, kpi) => {
+      counts.all += 1;
+      counts[getKpiOverviewStatus(kpi)] += 1;
+      return counts;
+    },
+    { all: 0, good: 0, warning: 0, bad: 0, neutral: 0 }
+  );
   const withValues = kpis.filter((kpi) => (kpi.records || []).length > 0).length;
   const coverage = kpis.length > 0 ? Math.round((withValues / kpis.length) * 100) : 0;
   const recentKpis = [...kpis]
@@ -218,7 +226,9 @@ function KpiDashboard({ kpis, statusCounts, canManage, onNewKpi }) {
     {
       label: 'KPI configurés',
       value: statusCounts.all,
-      detail: `${coverage} % disposent d’une valeur`,
+      detail: scopeLabel
+        ? `${coverage} % disposent d’une valeur · ${scopeLabel}`
+        : `${coverage} % disposent d’une valeur`,
       icon: BarChart3,
       iconClass: 'bg-primary/10 text-primary',
     },
@@ -239,7 +249,11 @@ function KpiDashboard({ kpis, statusCounts, canManage, onNewKpi }) {
     {
       label: 'Hors objectif',
       value: statusCounts.bad,
-      detail: statusCounts.bad ? 'Action ou analyse recommandée' : 'Aucun écart critique',
+      detail: statusCounts.bad
+        ? 'Action ou analyse recommandée'
+        : folderCount > 0
+          ? `${folderCount} dossier${folderCount > 1 ? 's' : ''} dans cette vue`
+          : 'Aucun écart critique',
       icon: AlertCircle,
       iconClass: 'bg-red-50 text-red-600',
     },
@@ -250,7 +264,9 @@ function KpiDashboard({ kpis, statusCounts, canManage, onNewKpi }) {
       <div className="mb-4 flex items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">Pilotage</p>
-          <h2 id="kpi-overview-title" className="mt-0.5 text-base font-semibold text-slate-900">Vue d’ensemble</h2>
+          <h2 id="kpi-overview-title" className="mt-0.5 text-base font-semibold text-slate-900">
+            {scopeLabel ? `Vue d’ensemble — ${scopeLabel}` : 'Vue d’ensemble globale'}
+          </h2>
         </div>
       </div>
 
@@ -5378,6 +5394,7 @@ export default function Kpis() {
   const currentUser = useCurrentUser();
   const canManage = isManagerRole(currentUser?.role);
   const [kpis, setKpis] = useState([]);
+  const [allTenantKpis, setAllTenantKpis] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [formModal, setFormModal] = useState(null); // null fermé, 'new' création, objet kpi édition
@@ -5432,6 +5449,7 @@ export default function Kpis() {
       await api.delete('/kpis/bulk', { data: { ids: selectedIds } });
       setKpis((prev) => prev.filter((kpi) => !selectedIds.includes(kpi.id)));
       setSelectedIds([]);
+      loadAllTenantKpis();
     } catch (err) {
       setError(err.response?.data?.error || 'Impossible de supprimer ces KPI.');
     }
@@ -5442,11 +5460,23 @@ export default function Kpis() {
     setError('');
     try {
       const { data } = await api.get('/kpis', { params: { folder_id: folderId || 'root' } });
-      if (requestId === folderRequestRef.current) setKpis(data);
+      if (requestId === folderRequestRef.current) {
+        setKpis(data);
+        loadAllTenantKpis();
+      }
     } catch {
       if (requestId === folderRequestRef.current) setError('Impossible de charger les KPIs.');
     } finally {
       if (requestId === folderRequestRef.current) setLoading(false);
+    }
+  }
+
+  async function loadAllTenantKpis() {
+    try {
+      const { data } = await api.get('/kpis');
+      setAllTenantKpis(data);
+    } catch {
+      setAllTenantKpis([]);
     }
   }
 
@@ -5492,6 +5522,7 @@ export default function Kpis() {
 
   useEffect(() => {
     loadKpiCategories();
+    loadAllTenantKpis();
   }, []);
 
 
@@ -5529,6 +5560,7 @@ export default function Kpis() {
     try {
       await api.delete(`/kpi-folders/${folder.id}`);
       setFolders((prev) => prev.filter((f) => f.id !== folder.id));
+      loadAllTenantKpis();
     } catch {
       setError('Impossible de supprimer ce dossier.');
     }
@@ -5540,6 +5572,7 @@ export default function Kpis() {
         ? prev.map((k) => (k.id === updatedKpi.id ? { ...k, ...updatedKpi } : k))
         : prev.filter((k) => k.id !== updatedKpi.id)
     );
+    loadAllTenantKpis();
     setMoveModal(null);
   }
 
@@ -5550,6 +5583,7 @@ export default function Kpis() {
     } else {
       setKpis((prev) => [...prev, { ...data, records: [] }]);
     }
+    loadAllTenantKpis();
     setFormModal(null);
   }
 
@@ -5565,6 +5599,7 @@ export default function Kpis() {
     try {
       await api.delete(`/kpis/${kpi.id}`);
       setKpis((prev) => prev.filter((item) => item.id !== kpi.id));
+      loadAllTenantKpis();
     } catch {
       setError('Impossible de supprimer ce KPI.');
     }
@@ -5745,10 +5780,11 @@ export default function Kpis() {
       </p>
       <PageGuide id="kpis" />
       <KpiDashboard
-        kpis={kpis}
-        statusCounts={statusCounts}
+        kpis={currentFolderId ? kpis : allTenantKpis}
         canManage={canManage}
         onNewKpi={() => setFormModal('new')}
+        scopeLabel={currentFolderId ? breadcrumb[breadcrumb.length - 1]?.name || 'Dossier' : null}
+        folderCount={folders.length}
       />
 
       <FolderBreadcrumb breadcrumb={breadcrumb} onNavigate={navigateToFolder} rootLabel="Tous les KPI" />
@@ -5944,6 +5980,7 @@ export default function Kpis() {
           onCopied={(created) => {
             setCopyModal(null);
             setKpis((prev) => [created, ...prev]);
+            loadAllTenantKpis();
           }}
         />
       )}
