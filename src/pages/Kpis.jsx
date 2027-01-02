@@ -41,6 +41,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
@@ -188,6 +189,168 @@ function getKpiOverviewSummary(kpi) {
     latestDate: records.length > 0 ? records[records.length - 1].period_date : null,
     sparkSeries: multiSeries ? null : records.slice(-12).map((record) => ({ value: record.value })),
   };
+}
+
+function formatDashboardDate(value) {
+  if (!value) return 'Aucune valeur';
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+}
+
+function KpiDashboard({ kpis, statusCounts, canManage, onNewKpi }) {
+  const withValues = kpis.filter((kpi) => (kpi.records || []).length > 0).length;
+  const coverage = kpis.length > 0 ? Math.round((withValues / kpis.length) * 100) : 0;
+  const recentKpis = [...kpis]
+    .sort((a, b) => {
+      const aDate = getKpiLatestDate(a);
+      const bDate = getKpiLatestDate(b);
+      return bDate.localeCompare(aDate);
+    })
+    .slice(0, 5);
+  const chartData = [
+    { name: 'Objectif atteint', value: statusCounts.good, fill: '#16a34a' },
+    { name: 'À surveiller', value: statusCounts.warning, fill: '#d97706' },
+    { name: 'Hors objectif', value: statusCounts.bad, fill: '#dc2626' },
+    { name: 'Non évalués', value: statusCounts.neutral, fill: '#94a3b8' },
+  ];
+  const cards = [
+    {
+      label: 'KPI configurés',
+      value: statusCounts.all,
+      detail: `${coverage} % disposent d’une valeur`,
+      icon: BarChart3,
+      iconClass: 'bg-primary/10 text-primary',
+    },
+    {
+      label: 'Objectifs atteints',
+      value: statusCounts.good,
+      detail: statusCounts.all ? `${Math.round((statusCounts.good / statusCounts.all) * 100)} % du portefeuille` : 'Aucun KPI',
+      icon: CheckCircle2,
+      iconClass: 'bg-emerald-50 text-emerald-600',
+    },
+    {
+      label: 'À surveiller',
+      value: statusCounts.warning,
+      detail: 'Tendance nécessitant un suivi',
+      icon: AlertTriangle,
+      iconClass: 'bg-amber-50 text-amber-600',
+    },
+    {
+      label: 'Hors objectif',
+      value: statusCounts.bad,
+      detail: statusCounts.bad ? 'Action ou analyse recommandée' : 'Aucun écart critique',
+      icon: AlertCircle,
+      iconClass: 'bg-red-50 text-red-600',
+    },
+  ];
+
+  return (
+    <section className="mt-5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 sm:p-5" aria-labelledby="kpi-overview-title">
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Pilotage</p>
+          <h2 id="kpi-overview-title" className="mt-0.5 text-base font-semibold text-slate-900">Vue d’ensemble</h2>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {cards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <article key={card.label} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.35)] transition-shadow hover:shadow-[0_12px_30px_-18px_rgba(15,23,42,0.45)]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-slate-500">{card.label}</p>
+                  <p className="mt-1 text-3xl font-semibold tracking-tight text-slate-950">{card.value}</p>
+                </div>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${card.iconClass}`}>
+                  <Icon size={18} aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 truncate text-xs text-slate-500">{card.detail}</p>
+              {card.label === 'KPI configurés' && (
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${coverage}%` }} />
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <article className="rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.35)]">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">Répartition des KPI</h3>
+            <span className="text-xs text-slate-400">{statusCounts.all} au total</span>
+          </div>
+          {statusCounts.all === 0 ? (
+            <div className="flex h-44 flex-col items-center justify-center text-center">
+              <BarChart3 size={30} className="text-slate-300" />
+              {canManage && (
+                <button type="button" onClick={onNewKpi} className="mt-3 text-xs font-medium text-primary hover:underline">
+                  Créer le premier KPI
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="mt-2 h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 8, left: -28 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
+                  <XAxis dataKey="name" tick={{ fill: MUTED_COLOR, fontSize: 10 }} interval={0} tickLine={false} axisLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fill: MUTED_COLOR, fontSize: 11 }} tickLine={false} axisLine={false} />
+                  <Tooltip cursor={{ fill: '#f8fafc' }} formatter={(value) => [`${value} KPI`, 'Nombre']} />
+                  <Bar dataKey="value" radius={[5, 5, 0, 0]}>
+                    {chartData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </article>
+
+        <article className="rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.35)]">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">Activité récente</h3>
+            <span className="text-xs text-slate-400">Derniers relevés</span>
+          </div>
+          {recentKpis.length === 0 ? (
+            <p className="mt-8 text-center text-sm text-slate-500">Aucun indicateur à afficher.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-slate-100">
+              {recentKpis.map((kpi) => {
+                const summary = getKpiOverviewSummary(kpi);
+                const statusStyle = KPI_STATUS_STYLES[summary.status];
+                return (
+                  <li key={kpi.id}>
+                    <Link to={`/kpis/${kpi.id}`} className="flex items-center gap-3 rounded-md py-2.5 transition-colors hover:bg-slate-50">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${summary.status === 'bad' ? 'bg-red-500' : summary.status === 'warning' ? 'bg-amber-500' : summary.status === 'good' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-slate-700">{kpi.name}</span>
+                        <span className="block text-xs text-slate-400">{formatDashboardDate(summary.latestDate)}</span>
+                      </span>
+                      {summary.average !== null && (
+                        <span className="hidden text-sm font-semibold text-slate-700 sm:block">
+                          {summary.average}{kpi.unit ? ` ${kpi.unit}` : ''}
+                        </span>
+                      )}
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusStyle}`}>
+                        {KPI_STATUS_LABELS[summary.status]}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </article>
+      </div>
+    </section>
+  );
 }
 
 const FREQUENCY_LABELS = {
@@ -5581,6 +5744,12 @@ export default function Kpis() {
         l’historique et les exports individuels.
       </p>
       <PageGuide id="kpis" />
+      <KpiDashboard
+        kpis={kpis}
+        statusCounts={statusCounts}
+        canManage={canManage}
+        onNewKpi={() => setFormModal('new')}
+      />
 
       <FolderBreadcrumb breadcrumb={breadcrumb} onNavigate={navigateToFolder} rootLabel="Tous les KPI" />
 
