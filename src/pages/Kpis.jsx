@@ -207,6 +207,28 @@ function KpiDashboard({ kpis, canManage, onNewKpi, scopeLabel, folderCount }) {
     },
     { all: 0, good: 0, warning: 0, bad: 0, neutral: 0 }
   );
+  const scopedDashboard = useMemo(() => {
+    if (!currentFolderId) {
+      return { kpis: allTenantKpis, folderCount: allFolders.length };
+    }
+
+    const scopedFolderIds = new Set([currentFolderId]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      allFolders.forEach((folder) => {
+        if (folder.parent_id && scopedFolderIds.has(folder.parent_id) && !scopedFolderIds.has(folder.id)) {
+          scopedFolderIds.add(folder.id);
+          changed = true;
+        }
+      });
+    }
+
+    return {
+      kpis: allTenantKpis.filter((kpi) => kpi.folder_id && scopedFolderIds.has(kpi.folder_id)),
+      folderCount: Math.max(0, scopedFolderIds.size - 1),
+    };
+  }, [allFolders, allTenantKpis, currentFolderId]);
   const withValues = kpis.filter((kpi) => (kpi.records || []).length > 0).length;
   const coverage = kpis.length > 0 ? Math.round((withValues / kpis.length) * 100) : 0;
   const recentKpis = [...kpis]
@@ -5395,6 +5417,7 @@ export default function Kpis() {
   const canManage = isManagerRole(currentUser?.role);
   const [kpis, setKpis] = useState([]);
   const [allTenantKpis, setAllTenantKpis] = useState([]);
+  const [allFolders, setAllFolders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [formModal, setFormModal] = useState(null); // null fermé, 'new' création, objet kpi édition
@@ -5480,6 +5503,15 @@ export default function Kpis() {
     }
   }
 
+  async function loadAllFolders() {
+    try {
+      const { data } = await api.get('/kpi-folders', { params: { include_all: 'true' } });
+      setAllFolders(data);
+    } catch {
+      setAllFolders([]);
+    }
+  }
+
   async function loadFolders(folderId, requestId = folderRequestRef.current) {
     if (requestId === folderRequestRef.current) setFoldersLoading(true);
     try {
@@ -5523,6 +5555,7 @@ export default function Kpis() {
   useEffect(() => {
     loadKpiCategories();
     loadAllTenantKpis();
+    loadAllFolders();
   }, []);
 
 
@@ -5545,6 +5578,9 @@ export default function Kpis() {
       const next = isEditingFolder ? prev.map((f) => (f.id === folder.id ? folder : f)) : [...prev, folder];
       return [...next].sort((a, b) => a.name.localeCompare(b.name));
     });
+    setAllFolders((prev) =>
+      isEditingFolder ? prev.map((item) => (item.id === folder.id ? { ...item, ...folder } : item)) : [...prev, folder]
+    );
     setFolderModal(null);
   }
 
@@ -5560,6 +5596,7 @@ export default function Kpis() {
     try {
       await api.delete(`/kpi-folders/${folder.id}`);
       setFolders((prev) => prev.filter((f) => f.id !== folder.id));
+      loadAllFolders();
       loadAllTenantKpis();
     } catch {
       setError('Impossible de supprimer ce dossier.');
@@ -5780,11 +5817,11 @@ export default function Kpis() {
       </p>
       <PageGuide id="kpis" />
       <KpiDashboard
-        kpis={currentFolderId ? kpis : allTenantKpis}
+        kpis={scopedDashboard.kpis}
         canManage={canManage}
         onNewKpi={() => setFormModal('new')}
         scopeLabel={currentFolderId ? breadcrumb[breadcrumb.length - 1]?.name || 'Dossier' : null}
-        folderCount={folders.length}
+        folderCount={scopedDashboard.folderCount}
       />
 
       <FolderBreadcrumb breadcrumb={breadcrumb} onNavigate={navigateToFolder} rootLabel="Tous les KPI" />
