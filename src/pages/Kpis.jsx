@@ -207,28 +207,6 @@ function KpiDashboard({ kpis, canManage, onNewKpi, scopeLabel, folderCount }) {
     },
     { all: 0, good: 0, warning: 0, bad: 0, neutral: 0 }
   );
-  const scopedDashboard = useMemo(() => {
-    if (!currentFolderId) {
-      return { kpis: allTenantKpis, folderCount: allFolders.length };
-    }
-
-    const scopedFolderIds = new Set([currentFolderId]);
-    let changed = true;
-    while (changed) {
-      changed = false;
-      allFolders.forEach((folder) => {
-        if (folder.parent_id && scopedFolderIds.has(folder.parent_id) && !scopedFolderIds.has(folder.id)) {
-          scopedFolderIds.add(folder.id);
-          changed = true;
-        }
-      });
-    }
-
-    return {
-      kpis: allTenantKpis.filter((kpi) => kpi.folder_id && scopedFolderIds.has(kpi.folder_id)),
-      folderCount: Math.max(0, scopedFolderIds.size - 1),
-    };
-  }, [allFolders, allTenantKpis, currentFolderId]);
   const withValues = kpis.filter((kpi) => (kpi.records || []).length > 0).length;
   const coverage = kpis.length > 0 ? Math.round((withValues / kpis.length) * 100) : 0;
   const recentKpis = [...kpis]
@@ -5744,6 +5722,28 @@ export default function Kpis() {
     },
     { all: 0, good: 0, warning: 0, bad: 0, neutral: 0 }
   );
+  const scopedDashboard = useMemo(() => {
+    if (!currentFolderId) {
+      return { kpis: allTenantKpis, folderCount: allFolders.length };
+    }
+
+    const scopedFolderIds = new Set([currentFolderId]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      allFolders.forEach((folder) => {
+        if (folder.parent_id && scopedFolderIds.has(folder.parent_id) && !scopedFolderIds.has(folder.id)) {
+          scopedFolderIds.add(folder.id);
+          changed = true;
+        }
+      });
+    }
+
+    return {
+      kpis: allTenantKpis.filter((kpi) => kpi.folder_id && scopedFolderIds.has(kpi.folder_id)),
+      folderCount: Math.max(0, scopedFolderIds.size - 1),
+    };
+  }, [allFolders, allTenantKpis, currentFolderId]);
   const hasActiveKpiFilter = Boolean(normalizedSearchTerm) || statusFilter !== 'all';
   const totalKpiPages = Math.max(1, Math.ceil(filteredKpis.length / kpiPageSize));
   const visibleKpis = filteredKpis.slice((kpiPage - 1) * kpiPageSize, kpiPage * kpiPageSize);
