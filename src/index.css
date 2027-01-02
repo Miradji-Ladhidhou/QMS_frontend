@@ -62,10 +62,14 @@
 
   /* Cartes applicatives : contraste doux avec le fond de page, sans assombrir les modales ni
      les champs blancs. */
-  .rounded-xl.border.bg-white,
-  .rounded-lg.border.bg-white {
+  main .rounded-2xl.border.bg-white,
+  main .rounded-xl.border.bg-white,
+  main .rounded-lg.border.bg-white,
+  main .rounded-2xl.border.bg-slate-50,
+  main .rounded-xl.border.bg-slate-50,
+  main .rounded-lg.border.bg-slate-50 {
     background-color: #ffffff;
-    border-color: #000000;
+    border-color: #e2e8f0;
   }
 
   input::placeholder,
@@ -159,5 +163,45 @@
   }
   .route-loading-bar {
     animation: none;
+  }
+}
+
+/* Design system cartes : traitement uniforme des panneaux applicatifs, quel que soit
+   leur emplacement dans les pages. */
+main article.rounded-2xl.border,
+main article.rounded-xl.border,
+main section.rounded-2xl.border,
+main section.rounded-xl.border,
+main div.rounded-2xl.border.bg-white,
+main div.rounded-xl.border.bg-white {
+  border-color: #e2e8f0;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 10px 28px -20px rgb(15 23 42 / 0.24);
+}
+
+main article.rounded-2xl.border,
+main article.rounded-xl.border,
+main div.rounded-2xl.border.bg-white,
+main div.rounded-xl.border.bg-white {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+main article.rounded-2xl.border:hover,
+main article.rounded-xl.border:hover,
+main div.rounded-2xl.border.bg-white:hover,
+main div.rounded-xl.border.bg-white:hover {
+  border-color: #cbd5e1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main article.rounded-2xl.border[class*="cursor-pointer"]:hover,
+  main article.rounded-xl.border[class*="cursor-pointer"]:hover,
+  main div.rounded-2xl.border[class*="cursor-pointer"]:hover,
+  main div.rounded-xl.border[class*="cursor-pointer"]:hover {
+    transform: translateY(-2px);
   }
 }
